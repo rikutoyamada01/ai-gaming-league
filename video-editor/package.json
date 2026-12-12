@@ -1,0 +1,20 @@
+{
+  "name": "agl-video-editor",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio",
+    "render:shorts": "remotion render src/index.ts AGLShorts ../matches/agl_official_highlight_s3030_remotion.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.240",
+    "budoux": "^0.7.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.240"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "typescript": "^5.6.3"
+  }
+}

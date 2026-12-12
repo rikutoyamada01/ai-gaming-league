@@ -18,6 +18,11 @@ matches/**/*.mp4
 matches/**/*.wav
 matches/**/*.mp3
 
+# Remotion build & media cache
+video-editor/node_modules/
+video-editor/public/media/
+video-editor/out/
+
 # OS / IDE
 .DS_Store
 Thumbs.db
