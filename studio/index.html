@@ -3,253 +3,451 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AGL 3D Broadcast Studio</title>
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-  }
-}
-</script>
+<title>AI Gaming League — Short Werewolf</title>
 <style>
   :root {
     --bg: #070a10;
-    --glass: rgba(15, 22, 38, 0.82);
-    --border: rgba(148, 163, 184, 0.22);
+    --panel: rgba(11, 16, 28, 0.88);
+    --panel-strong: rgba(15, 23, 42, 0.94);
+    --border: rgba(148, 163, 184, 0.28);
     --accent: #38bdf8;
-    --thought-bg: rgba(38, 22, 68, 0.88);
-    --thought-border: #8b5cf6;
+    --danger: #f43f5e;
+    --amber: #f59e0b;
+    --emerald: #10b981;
+    --purple: #8b5cf6;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: "Inter", "Noto Sans JP", system-ui, sans-serif;
+    font-family: "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
     background: var(--bg);
-    color: #f1f5f9;
+    color: #f8fafc;
     height: 100vh;
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
+
+  /* Control toolbar (hidden in REC mode for clean OBS capture) */
   .toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 18px;
-    background: #0d1320;
+    padding: 8px 16px;
+    background: #0b101c;
     border-bottom: 1px solid var(--border);
-    gap: 12px;
+    gap: 10px;
     flex-wrap: wrap;
+    z-index: 20;
   }
+  body.rec-mode .toolbar { display: none; }
   .brand {
     display: flex;
     align-items: center;
     gap: 10px;
     font-weight: 800;
-    letter-spacing: 0.06em;
     font-size: 13px;
+    letter-spacing: 0.06em;
   }
   .brand .pill {
-    background: var(--accent);
-    color: #06101a;
-    padding: 3px 8px;
+    background: linear-gradient(135deg, #38bdf8, #6366f1);
+    color: #fff;
+    padding: 3px 9px;
     border-radius: 4px;
   }
-  .btn-group {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
+  .btn-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   button, label.file-btn {
-    background: #172033;
+    background: #162033;
     color: #e2e8f0;
     border: 1px solid var(--border);
-    padding: 6px 12px;
+    padding: 6px 11px;
     border-radius: 6px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
+    transition: 0.15s;
   }
   button:hover, label.file-btn:hover { border-color: var(--accent); color: var(--accent); }
   button.primary { background: var(--accent); color: #06101a; border-color: var(--accent); }
   input[type="file"] { display: none; }
 
+  /* Game Canvas Frame */
   .stage-wrap {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 14px;
-    background: radial-gradient(circle at center, #111827 0%, #05070c 100%);
+    padding: 12px;
+    background: #04060a;
     overflow: hidden;
   }
-  .viewport {
+  body.rec-mode .stage-wrap { padding: 0; }
+
+  .game-screen {
     position: relative;
     width: 100%;
     height: 100%;
-    max-width: 1360px;
-    max-height: 765px;
+    max-width: 1440px;
+    max-height: 810px;
     aspect-ratio: 16 / 9;
-    border-radius: 14px;
+    border-radius: 10px;
     overflow: hidden;
     border: 1px solid var(--border);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-  }
-  .viewport.shorts {
-    width: auto;
-    height: 100%;
-    max-height: 820px;
-    aspect-ratio: 9 / 16;
-  }
-  canvas#glCanvas {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-
-  /* Broadcast HUD Overlay */
-  .hud-top {
-    position: absolute;
-    top: 14px;
-    left: 14px;
-    right: 14px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    pointer-events: none;
+    background: url("./assets/table_bg.jpg") center/cover no-repeat;
   }
-  .hud-row {
+  body.rec-mode .game-screen {
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    border: none;
+  }
+
+  /* Dynamic Day / Night lighting tint overlay */
+  .lighting-overlay {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 42%, rgba(15, 23, 42, 0.18) 0%, rgba(7, 10, 18, 0.72) 100%);
+    transition: background 0.6s ease;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .game-screen.night-wolf .lighting-overlay {
+    background: radial-gradient(circle at 50% 42%, rgba(127, 29, 29, 0.42) 0%, rgba(12, 4, 8, 0.86) 100%);
+  }
+  .game-screen.night-seer .lighting-overlay {
+    background: radial-gradient(circle at 50% 42%, rgba(12, 74, 110, 0.44) 0%, rgba(5, 11, 24, 0.86) 100%);
+  }
+  .game-screen.spotlight .lighting-overlay {
+    background: radial-gradient(circle at 50% 45%, rgba(15, 23, 42, 0.25) 0%, rgba(2, 4, 9, 0.92) 78%);
+  }
+
+  /* Top Game HUD */
+  .game-hud {
+    position: relative;
+    z-index: 5;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
+    padding: 14px 22px 8px;
   }
-  .meta-chip {
-    background: var(--glass);
-    backdrop-filter: blur(8px);
-    border: 1px solid var(--border);
-    padding: 5px 10px;
-    border-radius: 6px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-  }
-  .roster-strip {
+  .day-banner {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    align-items: center;
+    gap: 12px;
+    background: var(--panel-strong);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-left: 4px solid var(--accent);
+    padding: 7px 16px;
+    border-radius: 6px;
   }
-  .chip {
-    background: var(--glass);
-    backdrop-filter: blur(8px);
+  .day-num { font-size: 16px; font-weight: 900; color: var(--accent); letter-spacing: 0.06em; }
+  .phase-name { font-size: 13px; font-weight: 700; color: #e2e8f0; }
+  .hud-stats {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .stat-pill {
+    background: var(--panel-strong);
     border: 1px solid var(--border);
-    padding: 4px 9px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
+    padding: 6px 13px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #cbd5e1;
   }
-  .chip.active { border-color: var(--accent); color: #7dd3fc; box-shadow: 0 0 10px rgba(56,189,248,0.4); }
-  .chip.dead { opacity: 0.4; text-decoration: line-through; }
 
-  .hud-bottom {
+  /* Middle Arena: Left 3 Players | Center Spotlight Stage | Right 3 Players */
+  .arena-grid {
+    position: relative;
+    z-index: 5;
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(175px, 24%) minmax(160px, 1fr) minmax(175px, 24%);
+    gap: clamp(8px, 1.2vw, 16px);
+    padding: 6px clamp(10px, 1.8vw, 22px);
+    min-height: 0;
+  }
+  .side-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(6px, 1vh, 12px);
+    min-width: 0;
+  }
+
+  /* Character Card */
+  .char-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    backdrop-filter: blur(8px);
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, opacity 0.3s;
+  }
+  .char-card.speaking {
+    transform: scale(1.045);
+    border-color: var(--accent);
+    box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
+    background: rgba(15, 28, 48, 0.95);
+  }
+  .char-card.suspected {
+    border-color: var(--danger);
+    box-shadow: 0 0 18px rgba(244, 63, 94, 0.42);
+  }
+  .char-card.dead {
+    opacity: 0.48;
+    filter: grayscale(0.85);
+  }
+  .avatar-wrap {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 2px solid rgba(255, 255, 255, 0.16);
+  }
+  .avatar-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .char-info { flex: 1; min-width: 0; }
+  .char-name-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .char-name { font-size: 15px; font-weight: 800; color: #f8fafc; }
+  .role-tag {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  .role-tag.werewolf { background: rgba(244, 63, 94, 0.25); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.6); }
+  .role-tag.seer { background: rgba(56, 189, 248, 0.25); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.6); }
+  .role-tag.villager { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.55); }
+  .role-tag.hidden { background: rgba(100, 116, 139, 0.25); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+  .char-sub {
+    font-size: 11px;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .char-status-badge {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  .char-status-badge.suspect-mark { background: rgba(244, 63, 94, 0.25); color: #fda4af; }
+  .char-status-badge.vote-mark { background: rgba(245, 158, 11, 0.25); color: #fde68a; }
+  .dead-stamp {
     position: absolute;
-    left: 16px;
-    right: 16px;
-    bottom: 16px;
+    right: 8px;
+    bottom: 6px;
+    font-size: 11px;
+    font-weight: 900;
+    color: #fca5a5;
+    border: 1.5px solid #ef4444;
+    padding: 1px 6px;
+    border-radius: 3px;
+    transform: rotate(-8deg);
+    background: rgba(69, 10, 10, 0.85);
+  }
+
+  /* Center Dramatic Cut-in Stage */
+  .center-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    position: relative;
+  }
+  .spotlight-portrait {
+    width: clamp(130px, 22vh, 230px);
+    height: clamp(130px, 22vh, 230px);
+    border-radius: 14px;
+    overflow: hidden;
+    border: 2.5px solid rgba(56, 189, 248, 0.7);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75), 0 0 32px rgba(56, 189, 248, 0.28);
+    background: #0f172a;
+    transition: all 0.25s ease;
+  }
+  .spotlight-portrait.danger {
+    border-color: var(--danger);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.8), 0 0 36px rgba(244, 63, 94, 0.45);
+  }
+  .spotlight-portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .cutin-banner {
+    background: linear-gradient(90deg, rgba(15, 23, 42, 0.95), rgba(30, 58, 138, 0.92), rgba(15, 23, 42, 0.95));
+    border-top: 2px solid var(--accent);
+    border-bottom: 2px solid var(--accent);
+    padding: 6px clamp(12px, 2vw, 28px);
+    font-size: clamp(12px, 1.4vw, 16px);
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  }
+  .cutin-banner.danger {
+    background: linear-gradient(90deg, rgba(24, 8, 12, 0.95), rgba(159, 18, 57, 0.92), rgba(24, 8, 12, 0.95));
+    border-color: var(--danger);
+  }
+
+  /* Bottom Game Dialogue & Inner Thought Box */
+  .dialogue-zone {
+    position: relative;
+    z-index: 5;
+    padding: 8px 22px 18px;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    pointer-events: none;
   }
-  .dialogue-card {
-    background: var(--glass);
-    backdrop-filter: blur(12px);
-    border: 1px solid var(--border);
+  .msg-box {
+    background: var(--panel-strong);
+    border: 1.5px solid rgba(148, 163, 184, 0.35);
     border-radius: 12px;
-    padding: 14px 18px;
+    padding: 14px 20px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
   }
-  .speaker-row {
+  .msg-header {
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: space-between;
     margin-bottom: 6px;
   }
-  .speaker-name { font-size: 15px; font-weight: 800; color: #f8fafc; }
-  .stance-badge {
+  .msg-speaker-wrap { display: flex; align-items: center; gap: 10px; }
+  .msg-speaker { font-size: 17px; font-weight: 900; color: #ffffff; }
+  .stance-pill {
     font-size: 11px;
-    font-weight: 700;
-    background: rgba(56, 189, 248, 0.2);
-    color: #7dd3fc;
-    border: 1px solid rgba(56, 189, 248, 0.45);
-    padding: 2px 8px;
+    font-weight: 800;
+    padding: 3px 9px;
     border-radius: 4px;
+    background: rgba(56, 189, 248, 0.22);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.55);
   }
-  .speech-text {
-    font-size: 15px;
-    line-height: 1.55;
+  .stance-pill.accuse {
+    background: rgba(244, 63, 94, 0.22);
+    color: #fda4af;
+    border-color: rgba(244, 63, 94, 0.6);
+  }
+  .msg-body {
+    font-size: 17px;
+    line-height: 1.6;
+    font-weight: 500;
     color: #f1f5f9;
   }
-  .thought-box {
-    background: var(--thought-bg);
-    backdrop-filter: blur(10px);
-    border-left: 4px solid var(--thought-border);
-    border-radius: 0 10px 10px 0;
-    padding: 10px 14px;
+  .thought-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(30, 17, 56, 0.92);
+    border: 1px solid rgba(139, 92, 246, 0.55);
+    border-left: 4px solid var(--purple);
+    border-radius: 8px;
+    padding: 9px 16px;
   }
-  .thought-label {
+  .thought-tag {
     font-size: 10px;
-    font-weight: 800;
+    font-weight: 900;
     letter-spacing: 0.1em;
     color: #c4b5fd;
-    margin-bottom: 3px;
+    background: rgba(139, 92, 246, 0.25);
+    padding: 3px 8px;
+    border-radius: 4px;
+    flex-shrink: 0;
   }
-  .thought-text { font-size: 13px; color: #ede9fe; line-height: 1.45; }
+  .thought-text { font-size: 14px; color: #ede9fe; font-weight: 600; }
 </style>
 </head>
 <body>
   <div class="toolbar">
     <div class="brand">
-      <span class="pill">AGL 3D</span>
-      <span id="matchTitle">AI GAMING LEAGUE STUDIO</span>
+      <span class="pill">AGL 2D</span>
+      <span id="matchTitle">AI GAMING LEAGUE // SHORT WEREWOLF</span>
     </div>
     <div class="btn-group">
       <label class="file-btn">JSON読込<input type="file" id="fileInput" accept=".json" /></label>
-      <button id="aspectBtn">画面比: 16:9</button>
       <button id="secretBtn">役職・本音: ON</button>
+      <button id="recBtn">RECモード (ESCで解除)</button>
       <button id="prevBtn">◀ 前へ</button>
-      <button id="playBtn" class="primary">▶ 再生</button>
+      <button id="playBtn" class="primary">▶ 自動再生</button>
       <button id="nextBtn">次へ ▶</button>
     </div>
   </div>
 
   <div class="stage-wrap">
-    <div class="viewport" id="viewport">
-      <canvas id="glCanvas"></canvas>
+    <div class="game-screen" id="gameScreen">
+      <div class="lighting-overlay"></div>
 
-      <div class="hud-top">
-        <div class="hud-row">
-          <div class="meta-chip" id="phaseChip">READY</div>
-          <div class="meta-chip" id="stepChip">0 / 0</div>
+      <div class="game-hud">
+        <div class="day-banner">
+          <span class="day-num" id="dayNum">DAY 0</span>
+          <span class="phase-name" id="phaseName">SETUP</span>
         </div>
-        <div class="roster-strip" id="rosterStrip"></div>
+        <div class="hud-stats">
+          <span class="stat-pill" id="aliveStat">生存: 6 / 6</span>
+          <span class="stat-pill" id="stepStat">1 / 1</span>
+        </div>
       </div>
 
-      <div class="hud-bottom">
-        <div class="dialogue-card">
-          <div class="speaker-row">
-            <span class="speaker-name" id="speakerName">AGL STUDIO</span>
-            <span class="stance-badge" id="stanceBadge" style="display:none"></span>
+      <div class="arena-grid">
+        <div class="side-col" id="leftCol"></div>
+
+        <div class="center-stage">
+          <div class="spotlight-portrait" id="spotlightBox" style="display:none">
+            <img id="spotlightImg" src="" alt="speaker" />
           </div>
-          <div class="speech-text" id="speechText">試合JSONを読み込んでいます…</div>
+          <div class="cutin-banner" id="cutinBanner" style="display:none"></div>
         </div>
-        <div class="thought-box" id="thoughtBox" style="display:none">
-          <div class="thought-label">INNER THOUGHT // 非公開の本音</div>
-          <div class="thought-text" id="thoughtText"></div>
+
+        <div class="side-col" id="rightCol"></div>
+      </div>
+
+      <div class="dialogue-zone">
+        <div class="msg-box">
+          <div class="msg-header">
+            <div class="msg-speaker-wrap">
+              <span class="msg-speaker" id="speakerName">SYSTEM</span>
+              <span class="stance-pill" id="stancePill" style="display:none"></span>
+            </div>
+            <span class="stat-pill" id="suspectPill" style="display:none; color:#fda4af; border-color:rgba(244,63,94,0.5);"></span>
+          </div>
+          <div class="msg-body" id="speechBody">試合ログを読み込んでいます…</div>
+        </div>
+        <div class="thought-bar" id="thoughtBar" style="display:none">
+          <span class="thought-tag">非公開の本音</span>
+          <span class="thought-text" id="thoughtText"></span>
         </div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./js/app.js"></script>
+  <script src="./game2d.js"></script>
 </body>
 </html>
