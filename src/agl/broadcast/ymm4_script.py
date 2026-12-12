@@ -23,13 +23,17 @@ def generate_ymm4_rows(
     rows: list[tuple[str, str]] = []
     players = match_dict["metadata"]["players"]
     pmap = {p["agent_id"]: p for p in players}
-    model_name = players[0].get("model", "AI") if players else "AI"
+    unique_models = list(dict.fromkeys(p.get("model", "AI") for p in players)) if players else ["AI"]
+    model_name = "・".join(unique_models)
     wolves = [p["name"] for p in players if p["role"] == "werewolf"]
     seer = next((p["name"] for p in players if p["role"] == "seer"), "")
 
     # Opening hook (first 5 seconds)
     rows.append((host_a, f"今回は、AI選手6体によるガチのショート人狼を観戦・解説していくわよ！"))
-    rows.append((host_b, f"使用モデルは{model_name}だぜ。表の発言だけじゃなく、AIの「非公開の本音」まで全部覗き見できるのが見どころだな！"))
+    if len(unique_models) > 1:
+        rows.append((host_b, f"使用モデルは{model_name}の異種混合バトルだぜ。表の発言だけじゃなく、AIの「非公開の本音」まで全部覗き見できるのが見どころだな！"))
+    else:
+        rows.append((host_b, f"使用モデルは{model_name}だぜ。表の発言だけじゃなく、AIの「非公開の本音」まで全部覗き見できるのが見どころだな！"))
     rows.append((host_a, f"先に視聴者だけに配役を教えると、人狼は{'と'.join(wolves)}の2人、真占い師は{seer}よ！"))
     rows.append((host_b, f"さあ、AIたちはどこまで嘘をつき通せるのか。1日目の議論スタートだ！"))
 

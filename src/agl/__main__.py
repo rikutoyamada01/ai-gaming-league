@@ -7,7 +7,7 @@ import json
 import random
 from pathlib import Path
 
-from agl.agents.base import DEFAULT_ROSTER_SPECS, AgentProfile
+from agl.agents.base import AgentProfile, load_roster_specs
 from agl.agents.llm_agent import LLMAgent
 from agl.agents.mock_agent import MockAgent
 from agl.broadcast.replay_viewer import render_replay_html
@@ -21,19 +21,40 @@ def build_agents(
     seed: int,
     base_url: str | None = None,
     enable_think: bool = False,
+    roster_path: str | None = None,
+    mixed: bool = False,
 ) -> list:
+    specs = load_roster_specs(roster_path=roster_path, mixed=mixed)
     agents = []
-    for spec in DEFAULT_ROSTER_SPECS:
+    for spec in specs:
+        resolved_model = "mock-v1" if mode == "mock" else str(spec.get("model") or model)
+        resolved_provider = str(spec.get("provider") or provider)
+        resolved_base_url = spec.get("base_url") or base_url
         profile = AgentProfile(
             agent_id=spec["agent_id"],
             name=spec["name"],
-            model="mock-v1" if mode == "mock" else model,
+            model=resolved_model,
             strategy_prompt=spec["strategy_prompt"],
+            breeder=spec.get("breeder", "AGL Official"),
+            version=spec.get("version", "v1.0"),
+            provider=resolved_provider,
+            base_url=resolved_base_url,
+            temperature=float(spec.get("temperature", 0.7)),
+            repeat_penalty=float(spec.get("repeat_penalty", 1.15)),
+            speaking_style=str(spec.get("speaking_style", "")),
+            first_person=str(spec.get("first_person", "私")),
         )
         if mode == "mock":
             agents.append(MockAgent(profile, seed=seed))
         else:
-            agents.append(LLMAgent(profile, provider=provider, base_url=base_url, enable_think=enable_think))
+            agents.append(
+                LLMAgent(
+                    profile,
+                    provider=resolved_provider,
+                    base_url=resolved_base_url,
+                    enable_think=enable_think,
+                )
+            )
     return agents
 
 
@@ -42,7 +63,9 @@ def main() -> None:
     parser.add_argument("--game", default="short_werewolf", choices=["short_werewolf"])
     parser.add_argument("--mode", default="mock", choices=["mock", "live"])
     parser.add_argument("--provider", default="gemini", choices=["gemini", "openai", "vllm", "openai_compat", "ollama"])
-    parser.add_argument("--model", default="gemini-2.5-flash", help="LLM model name for live mode")
+    parser.add_argument("--model", default="gemini-2.5-flash", help="Default LLM model name for live mode")
+    parser.add_argument("--roster", default=None, help="Optional JSON roster file for per-player model/provider/style")
+    parser.add_argument("--mixed", action="store_true", help="Use built-in heterogeneous multi-model roster preset")
     parser.add_argument("--base-url", default=None, help="Optional custom endpoint URL (e.g. Ollama)")
     parser.add_argument("--think", action="store_true", help="Enable native thinking mode (e.g. Ollama qwen3 on GPU)")
     parser.add_argument("--seed", type=int, default=None, help="Deterministic match seed")
@@ -51,11 +74,27 @@ def main() -> None:
     args = parser.parse_args()
 
     seed = args.seed if args.seed is not None else random.randint(1000, 99999)
-    print(f"[AGL] Starting game={args.game} mode={args.mode} provider={args.provider} model={args.model} seed={seed} rounds={args.rounds}")
+    print(
+        f"[AGL] Starting game={args.game} mode={args.mode} provider={args.provider} "
+        f"model={args.model} mixed={args.mixed} roster={args.roster} seed={seed} rounds={args.rounds}"
+    )
 
     agents = build_agents(
-        args.mode, args.provider, args.model, seed, base_url=args.base_url, enable_think=args.think
+        args.mode,
+        args.provider,
+        args.model,
+        seed,
+        base_url=args.base_url,
+        enable_think=args.think,
+        roster_path=args.roster,
+        mixed=args.mixed,
     )
+    for ag in agents:
+        p = ag.profile
+        print(
+            f"[AGL]   {p.agent_id} {p.name:<8} | model={p.model:<18} | provider={p.provider or args.provider:<8} | "
+            f"temp={p.temperature:.2f} | rp={p.repeat_penalty:.2f} | 1p={p.first_person}"
+        )
     game = ShortWerewolfGame(discussion_rounds=args.rounds)
     event_log = game.run(agents, seed=seed)
     match_dict = event_log.to_dict()

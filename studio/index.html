@@ -53,6 +53,7 @@
   .tb-btn:hover { background: #334155; }
   .tb-btn:active { transform: scale(0.95); }
   .tb-btn.accent { background: #0ea5e9; border-color: #0ea5e9; color: #ffffff; }
+  .tb-btn.active-mode { background: #7c3aed; border-color: #8b5cf6; color: #ffffff; }
   input[type="file"] { display: none; }
 
   /* Game Stage */
@@ -189,6 +190,7 @@
     pointer-events: none;
     z-index: 12;
   }
+  .speech-dock.hidden { display: none; }
 
   .speaker-plate-row {
     display: flex;
@@ -271,6 +273,8 @@
     </div>
     <div class="toolbar-right">
       <label class="tb-btn">JSON読込<input type="file" id="fileInput" accept=".json" /></label>
+      <button class="tb-btn" id="avatarModeBtn">アバター: 2.5D</button>
+      <button class="tb-btn" id="subtitleModeBtn">字幕: 全表示</button>
       <button class="tb-btn" id="aspectBtn">画面比: 16:9</button>
       <button class="tb-btn" id="secretBtn">役職・本音: ON</button>
       <button class="tb-btn" id="sfxBtn">効果音: ON</button>
@@ -295,7 +299,7 @@
         <div class="cutin-bar" id="cutinBar">占い師CO!</div>
       </div>
 
-      <div class="speech-dock">
+      <div class="speech-dock" id="speechDock">
         <div class="speaker-plate-row">
           <div class="speaker-plate" id="speakerPlate">AGL</div>
           <div class="action-tag" id="actionTag" style="display:none"></div>

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { TabletopAvatar, PLAYER_PALETTE } from "./avatar.js";
+import { LayeredAvatar25D } from "./avatar_25d.js";
 import { TabletopStudioScene } from "./scene.js";
 import { GameSFX } from "./sfx.js";
 
@@ -23,33 +24,50 @@ let avatars = {};
 let avatarList = [];
 let cursor = 0;
 let showSecrets = true;
+let avatarMode = "2.5D"; // "2.5D" | "3D"
+let subtitleMode = "all"; // "all" | "public" | "off"
 let aspectMode = "16:9";
 let playTimer = null;
 let cutinTimeout = null;
 let typeTimer = null;
 
+const SUBTITLE_MODES = [
+  { key: "all", label: "字幕: 全表示" },
+  { key: "public", label: "表のみ" },
+  { key: "off", label: "字幕OFF(実況録画)" },
+];
+
 function clearAvatars() {
-  for (const av of avatarList) studio.scene.remove(av.root);
+  for (const av of avatarList) {
+    studio.scene.remove(av.root);
+    if (typeof av.dispose === "function") av.dispose();
+  }
   avatars = {};
   avatarList = [];
 }
 
-function loadMatch(data) {
-  matchData = data;
-  cursor = 0;
+function buildAvatars() {
   clearAvatars();
+  if (!matchData) return;
 
-  const players = data.metadata.players;
+  const players = matchData.metadata.players;
   const radius = 3.15;
+  const AvatarClass = avatarMode === "2.5D" ? LayeredAvatar25D : TabletopAvatar;
   players.forEach((p, idx) => {
     const angle = (idx / players.length) * Math.PI * 2 - Math.PI / 2;
     const pos = new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
-    const av = new TabletopAvatar(p, idx, pos);
+    const av = new AvatarClass(p, idx, pos);
     av.setShowRole(showSecrets);
     avatars[p.agent_id] = av;
     avatarList.push(av);
     studio.scene.add(av.root);
   });
+}
+
+function loadMatch(data) {
+  matchData = data;
+  cursor = 0;
+  buildAvatars();
 
   document.getElementById("matchTitle").textContent = `${data.match_id} // SHORT WEREWOLF`;
   applyCursor(false);
@@ -295,13 +313,20 @@ function updateHUD(ev, actorAv) {
   tag.style.display = tagText ? "inline-block" : "none";
   tag.className = "action-tag" + (tagDanger ? " danger" : "");
 
+  const dock = document.getElementById("speechDock");
+  if (subtitleMode === "off") {
+    dock.classList.add("hidden");
+  } else {
+    dock.classList.remove("hidden");
+  }
+
   const card = document.getElementById("speechCard");
   card.classList.add("pop");
   setTimeout(() => card.classList.remove("pop"), 140);
   typeText(document.getElementById("speechText"), body);
 
   const tStrip = document.getElementById("thoughtStrip");
-  if (showSecrets && priv.thought) {
+  if (subtitleMode === "all" && showSecrets && priv.thought) {
     tStrip.style.display = "flex";
     document.getElementById("thoughtText").textContent = priv.thought;
   } else {
@@ -317,6 +342,20 @@ window.addEventListener("resize", handleResize);
 
 document.getElementById("prevBtn").onclick = () => { if (matchData && cursor > 0) { cursor--; applyCursor(true); } };
 document.getElementById("nextBtn").onclick = () => { if (matchData && cursor < matchData.events.length - 1) { cursor++; applyCursor(true); } };
+document.getElementById("avatarModeBtn").onclick = (e) => {
+  avatarMode = avatarMode === "2.5D" ? "3D" : "2.5D";
+  e.target.textContent = avatarMode === "2.5D" ? "アバター: 2.5D" : "3Dフィギュア";
+  buildAvatars();
+  applyCursor(false);
+};
+document.getElementById("subtitleModeBtn").onclick = (e) => {
+  const idx = SUBTITLE_MODES.findIndex((m) => m.key === subtitleMode);
+  const next = SUBTITLE_MODES[(idx + 1) % SUBTITLE_MODES.length];
+  subtitleMode = next.key;
+  e.target.textContent = next.label;
+  e.target.classList.toggle("active-mode", subtitleMode === "off");
+  applyCursor(false);
+};
 document.getElementById("secretBtn").onclick = (e) => {
   showSecrets = !showSecrets;
   e.target.textContent = `役職・本音: ${showSecrets ? "ON" : "OFF"}`;
@@ -362,17 +401,19 @@ document.getElementById("fileInput").onchange = async (e) => {
 
 async function init() {
   handleResize();
-  try {
-    const res = await fetch("../matches/agl_werewolf_s2027.json");
-    if (res.ok) loadMatch(await res.json());
-  } catch (_) {}
+  for (const candidate of ["../matches/agl_werewolf_s3030.json", "../matches/agl_werewolf_s2027.json"]) {
+    try {
+      const res = await fetch(candidate);
+      if (res.ok) { loadMatch(await res.json()); break; }
+    } catch (_) {}
+  }
 
   const clock = new THREE.Clock();
   function loop() {
     requestAnimationFrame(loop);
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
-    for (const av of avatarList) av.update(t, dt);
+    for (const av of avatarList) av.update(t, dt, studio.camera);
     studio.update(dt);
   }
   loop();

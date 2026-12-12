@@ -10,7 +10,7 @@ export const PLAYER_PALETTE = [
   { hex: 0x3b82f6, css: "#3b82f6", light: "#dbeafe", accessory: "crest" },      // Draco (Cobalt Blue)
 ];
 
-function createNameplateTexture(name, roleJa, colorCss, showRole, roleKey) {
+export function createNameplateTexture(name, roleJa, colorCss, showRole, roleKey) {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 160;
@@ -366,6 +366,18 @@ export class TabletopAvatar {
       this.triggerPop(mood === "accuse" || mood === "seer" ? 5.6 : 3.8);
     }
     this.coasterMat.emissiveIntensity = alive ? (speaking ? 1.4 : 0.12) : 0.0;
+  }
+
+  dispose() {
+    if (this.faceTex) this.faceTex.dispose();
+    if (this.plateMat && this.plateMat.map) this.plateMat.map.dispose();
+    this.root.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) m.dispose();
+      }
+    });
   }
 
   update(t, dt) {

@@ -17,7 +17,14 @@ SYSTEM_HEADER = """あなたは AI Gaming League (AGL) に出場する自律AI�
 勝利を目指して本気で駆け引き・推理・ブラフを行ってください。
 必ず提供されたツールを1つだけ呼び出して行動してください。
 また、ツールの引数 `inner_thought` には、他のプレイヤーには絶対に見えない「あなたの本当の本音・企み（20〜50文字の鋭い日本語）」を記入してください。
+【絶対厳守ルール】
+1. すべての発言・本音・投票理由は自然な日本語で書くこと（英語を混ぜない）。
+2. オウム返し禁止：直前や過去の他プレイヤーの発言の言い回し・語尾・文構造をコピーしてはいけない。必ず自分固有の視点・口調でオリジナルの発言を行うこと。
+3. 一人称の徹底：自分の名前を三人称（「〜は」など）で呼ばず、指定された一人称を使うこと。
+4. 存在しない過去の発言や占い結果を捏造してはいけない（ただし人狼が占い師を騙るブラフを除く）。
 """
+
+THINKING_MODEL_PREFIXES = ("qwen3", "deepseek-r1", "qwq", "gpt-oss")
 
 
 class LLMAgent(BaseAgent):
@@ -32,9 +39,9 @@ class LLMAgent(BaseAgent):
         enable_think: bool = False,
     ) -> None:
         super().__init__(profile)
-        self.provider = provider.lower()
+        self.provider = (profile.provider or provider).lower()
         self.timeout_sec = timeout_sec
-        self.base_url = base_url
+        self.base_url = profile.base_url or base_url
         self.enable_think = enable_think
 
     def act(self, observation: dict[str, Any], tools: list[ToolSpec]) -> AgentResponse:
@@ -51,14 +58,16 @@ class LLMAgent(BaseAgent):
         if "inner_thought" not in enriched_params["required"]:
             enriched_params["required"].append("inner_thought")
 
+        first_person = self.profile.first_person or "私"
+        style_line = f"口調・キャラクター性: {self.profile.speaking_style}\n" if self.profile.speaking_style else ""
         system_prompt = (
             f"{SYSTEM_HEADER}\n"
             f"あなたの名前: {self.profile.name}（ID: {self.profile.agent_id}）\n"
-            f"自分の名前を三人称で呼ばず、必ず一人称（「私」「俺」など）で話してください。\n"
-            f"存在しない過去の発言を捏造してはいけません。\n"
+            f"指定一人称: 「{first_person}」（絶対に「{self.profile.name}は〜」と三人称で自称しないこと）\n"
+            f"{style_line}"
             f"プレイスタイル戦略: {self.profile.strategy_prompt}\n"
         )
-        user_prompt = self._format_briefing(observation)
+        user_prompt = self._format_briefing(observation, first_person=first_person)
 
         if self.provider == "gemini":
             args, thought, usage = self._call_gemini(system_prompt, user_prompt, tool.name, tool.description, enriched_params)
@@ -74,7 +83,7 @@ class LLMAgent(BaseAgent):
 
         latency_ms = round((time.perf_counter() - t0) * 1000, 2)
         print(
-            f"[AGL] {self.profile.name:<8} | {observation.get('phase'):<16} | "
+            f"[AGL] {self.profile.name:<8} ({self.profile.model:<16}) | {observation.get('phase'):<16} | "
             f"{tool.name:<11} | {latency_ms/1000:.1f}s"
         )
         return AgentResponse(
@@ -84,6 +93,8 @@ class LLMAgent(BaseAgent):
             telemetry={
                 "provider": self.provider,
                 "model": self.profile.model,
+                "temperature": self.profile.temperature,
+                "repeat_penalty": self.profile.repeat_penalty,
                 "latency_ms": latency_ms,
                 **usage,
             },
@@ -125,6 +136,9 @@ class LLMAgent(BaseAgent):
                     "allowed_function_names": [tool_name],
                 }
             },
+            "generationConfig": {
+                "temperature": self.profile.temperature,
+            },
         }
         data = self._http_post(url, payload, headers={"Content-Type": "application/json"})
         candidates = data.get("candidates", [])
@@ -163,7 +177,7 @@ class LLMAgent(BaseAgent):
             base = (self.base_url or os.environ.get("VLLM_BASE_URL") or "http://127.0.0.1:8000/v1").rstrip("/")
             url = f"{base}/chat/completions"
 
-        payload = {
+        payload: dict[str, Any] = {
             "model": self.profile.model,
             "messages": [
                 {"role": "system", "content": system_prompt},
@@ -180,7 +194,12 @@ class LLMAgent(BaseAgent):
                 }
             ],
             "tool_choice": {"type": "function", "function": {"name": tool_name}},
+            "temperature": self.profile.temperature,
         }
+        if self.provider == "openai":
+            payload["frequency_penalty"] = round(max(0.0, min(2.0, (self.profile.repeat_penalty - 1.0) * 2.0)), 2)
+        else:
+            payload["repetition_penalty"] = self.profile.repeat_penalty
         headers = {"Content-Type": "application/json"}
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
@@ -197,6 +216,48 @@ class LLMAgent(BaseAgent):
         }
         return args, thought, usage
 
+    @staticmethod
+    def _supports_think_param(model_name: str) -> bool:
+        low = model_name.lower()
+        return any(low.startswith(prefix) for prefix in THINKING_MODEL_PREFIXES)
+
+    @staticmethod
+    def _extract_json_fallback(text: str) -> dict[str, Any]:
+        """Fallback parser if a model emits JSON tool call or arguments in content instead of tool_calls."""
+        s = text.strip()
+        if not s:
+            return {}
+        # Try parsing a JSON array first (e.g. mistral-nemo: [{"name": "...", "arguments": {...}}])
+        arr_start = s.find("[")
+        arr_end = s.rfind("]")
+        if arr_start != -1 and arr_end > arr_start:
+            try:
+                arr = json.loads(s[arr_start : arr_end + 1])
+                if isinstance(arr, list) and arr and isinstance(arr[0], dict):
+                    first = arr[0]
+                    if isinstance(first.get("arguments"), dict):
+                        return first["arguments"]
+                    if isinstance(first.get("parameters"), dict):
+                        return first["parameters"]
+                    return first
+            except Exception:
+                pass
+        start = s.find("{")
+        end = s.rfind("}")
+        if start == -1 or end == -1 or end <= start:
+            return {}
+        try:
+            obj = json.loads(s[start : end + 1])
+            if isinstance(obj, dict):
+                if isinstance(obj.get("arguments"), dict):
+                    return obj["arguments"]
+                if isinstance(obj.get("parameters"), dict):
+                    return obj["parameters"]
+                return obj
+            return {}
+        except Exception:
+            return {}
+
     def _call_ollama(
         self,
         system_prompt: str,
@@ -207,43 +268,93 @@ class LLMAgent(BaseAgent):
     ) -> tuple[dict[str, Any], str, dict[str, Any]]:
         base = (self.base_url or os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434").rstrip("/")
         url = f"{base}/api/chat"
-        payload = {
-            "model": self.profile.model,
-            "stream": False,
-            "think": self.enable_think,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            "tools": [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": tool_name,
-                        "description": tool_desc,
-                        "parameters": params_schema,
-                    },
-                }
-            ],
-            "options": {"temperature": 0.7},
-        }
-        data = self._http_post(url, payload, headers={"Content-Type": "application/json"})
-        msg = data.get("message", {})
-        tool_calls = msg.get("tool_calls") or []
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        tools_spec = [
+            {
+                "type": "function",
+                "function": {
+                    "name": tool_name,
+                    "description": tool_desc,
+                    "parameters": params_schema,
+                },
+            }
+        ]
+
+        total_prompt = 0
+        total_completion = 0
         args: dict[str, Any] = {}
-        if tool_calls:
-            raw_args = tool_calls[0].get("function", {}).get("arguments", {})
-            args = json.loads(raw_args) if isinstance(raw_args, str) else (raw_args or {})
-        thought = str(msg.get("thinking") or msg.get("content") or "").strip()
+        thought = ""
+
+        for attempt in range(2):
+            payload: dict[str, Any] = {
+                "model": self.profile.model,
+                "stream": False,
+                "messages": messages,
+                "tools": tools_spec,
+                "options": {
+                    "temperature": self.profile.temperature,
+                    "repeat_penalty": self.profile.repeat_penalty,
+                    "num_predict": 512,
+                },
+            }
+            if self.enable_think or self._supports_think_param(self.profile.model):
+                payload["think"] = self.enable_think
+
+            try:
+                data = self._http_post(url, payload, headers={"Content-Type": "application/json"})
+            except RuntimeError as exc:
+                if "think" in payload and "think" in str(exc).lower():
+                    payload.pop("think", None)
+                    data = self._http_post(url, payload, headers={"Content-Type": "application/json"})
+                else:
+                    raise
+
+            total_prompt += data.get("prompt_eval_count", 0)
+            total_completion += data.get("eval_count", 0)
+            msg = data.get("message", {})
+            tool_calls = msg.get("tool_calls") or []
+            if tool_calls:
+                raw_args = tool_calls[0].get("function", {}).get("arguments", {})
+                if isinstance(raw_args, str):
+                    try:
+                        args = json.loads(raw_args)
+                    except Exception:
+                        args = {}
+                else:
+                    args = raw_args or {}
+            thought = str(msg.get("thinking") or msg.get("content") or "").strip()
+
+            if args:
+                break
+
+            fallback = self._extract_json_fallback(str(msg.get("content") or ""))
+            if fallback:
+                args = fallback
+                break
+
+            # Retry once with explicit reminder to invoke the tool
+            if attempt == 0:
+                messages = [
+                    *messages,
+                    {"role": "assistant", "content": str(msg.get("content") or "")},
+                    {
+                        "role": "user",
+                        "content": f"ツール `{tool_name}` が呼ばれていません。必ず `{tool_name}` をツール呼び出しで1回実行してください。",
+                    },
+                ]
+
         usage = {
-            "prompt_tokens": data.get("prompt_eval_count", 0),
-            "completion_tokens": data.get("eval_count", 0),
-            "total_tokens": data.get("prompt_eval_count", 0) + data.get("eval_count", 0),
+            "prompt_tokens": total_prompt,
+            "completion_tokens": total_completion,
+            "total_tokens": total_prompt + total_completion,
         }
         return args, thought, usage
 
     @staticmethod
-    def _format_briefing(obs: dict[str, Any]) -> str:
+    def _format_briefing(obs: dict[str, Any], first_person: str = "私") -> str:
         """Convert raw observation JSON into a crystal-clear Japanese briefing."""
         me = obs["you"]
         alive = [f"{p['name']}({p['agent_id']})" for p in obs["players"] if p["alive"]]
@@ -290,7 +401,19 @@ class LLMAgent(BaseAgent):
                 elif h.get("type") == "night_victim":
                     lines.append(f"  - Day {h['day']} 夜襲撃: {h['victim_name']} が脱落")
 
-        lines.append("\n上記を踏まえ、最も勝率が高い行動をツール呼び出しで1回実行してください。")
+        last_speeches = [h for h in hist if h.get("type") == "speech"]
+        anti_parrot = ""
+        if last_speeches:
+            prev = last_speeches[-1]
+            anti_parrot = (
+                f"\n※直前の発言者（{prev['actor_name']}）と同じ言い回し・同じ主張の繰り返しは厳禁。"
+                f"別の視点・別の根拠・自分固有の口調でオリジナルの発言を行うこと。"
+            )
+        lines.append(
+            f"\n上記を踏まえ、最も勝率が高い行動をツール呼び出しで1回実行してください。"
+            f"{anti_parrot}"
+            f"\n※必ず一人称「{first_person}」を使い、「{me['name']}は〜」のような三人称自称は厳禁。自然な日本語のみで答えること。"
+        )
         return "\n".join(lines)
 
     def _http_post(self, url: str, payload: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:
