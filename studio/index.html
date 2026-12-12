@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AGL 3D Broadcast Studio</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
+<style>
+  :root {
+    --bg: #070a10;
+    --glass: rgba(15, 22, 38, 0.82);
+    --border: rgba(148, 163, 184, 0.22);
+    --accent: #38bdf8;
+    --thought-bg: rgba(38, 22, 68, 0.88);
+    --thought-border: #8b5cf6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", "Noto Sans JP", system-ui, sans-serif;
+    background: var(--bg);
+    color: #f1f5f9;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 18px;
+    background: #0d1320;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    font-size: 13px;
+  }
+  .brand .pill {
+    background: var(--accent);
+    color: #06101a;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .btn-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button, label.file-btn {
+    background: #172033;
+    color: #e2e8f0;
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover, label.file-btn:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); color: #06101a; border-color: var(--accent); }
+  input[type="file"] { display: none; }
+
+  .stage-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    background: radial-gradient(circle at center, #111827 0%, #05070c 100%);
+    overflow: hidden;
+  }
+  .viewport {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 1360px;
+    max-height: 765px;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  }
+  .viewport.shorts {
+    width: auto;
+    height: 100%;
+    max-height: 820px;
+    aspect-ratio: 9 / 16;
+  }
+  canvas#glCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Broadcast HUD Overlay */
+  .hud-top {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .hud-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .meta-chip {
+    background: var(--glass);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .roster-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    background: var(--glass);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .chip.active { border-color: var(--accent); color: #7dd3fc; box-shadow: 0 0 10px rgba(56,189,248,0.4); }
+  .chip.dead { opacity: 0.4; text-decoration: line-through; }
+
+  .hud-bottom {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .dialogue-card {
+    background: var(--glass);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+  }
+  .speaker-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .speaker-name { font-size: 15px; font-weight: 800; color: #f8fafc; }
+  .stance-badge {
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(56, 189, 248, 0.2);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+  .speech-text {
+    font-size: 15px;
+    line-height: 1.55;
+    color: #f1f5f9;
+  }
+  .thought-box {
+    background: var(--thought-bg);
+    backdrop-filter: blur(10px);
+    border-left: 4px solid var(--thought-border);
+    border-radius: 0 10px 10px 0;
+    padding: 10px 14px;
+  }
+  .thought-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: #c4b5fd;
+    margin-bottom: 3px;
+  }
+  .thought-text { font-size: 13px; color: #ede9fe; line-height: 1.45; }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="brand">
+      <span class="pill">AGL 3D</span>
+      <span id="matchTitle">AI GAMING LEAGUE STUDIO</span>
+    </div>
+    <div class="btn-group">
+      <label class="file-btn">JSON読込<input type="file" id="fileInput" accept=".json" /></label>
+      <button id="aspectBtn">画面比: 16:9</button>
+      <button id="secretBtn">役職・本音: ON</button>
+      <button id="prevBtn">◀ 前へ</button>
+      <button id="playBtn" class="primary">▶ 再生</button>
+      <button id="nextBtn">次へ ▶</button>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="viewport" id="viewport">
+      <canvas id="glCanvas"></canvas>
+
+      <div class="hud-top">
+        <div class="hud-row">
+          <div class="meta-chip" id="phaseChip">READY</div>
+          <div class="meta-chip" id="stepChip">0 / 0</div>
+        </div>
+        <div class="roster-strip" id="rosterStrip"></div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="dialogue-card">
+          <div class="speaker-row">
+            <span class="speaker-name" id="speakerName">AGL STUDIO</span>
+            <span class="stance-badge" id="stanceBadge" style="display:none"></span>
+          </div>
+          <div class="speech-text" id="speechText">試合JSONを読み込んでいます…</div>
+        </div>
+        <div class="thought-box" id="thoughtBox" style="display:none">
+          <div class="thought-label">INNER THOUGHT // 非公開の本音</div>
+          <div class="thought-text" id="thoughtText"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
