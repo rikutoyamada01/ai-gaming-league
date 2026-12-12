@@ -1,9 +1,13 @@
-"""AGL Official Highlight Shorts Compositor (VOICEVOX + Broadcast Motion Graphics + Sound Design).
+"""AGL Official Highlight Shorts Compositor (Full-Bleed 9:16 VCT/LoL Branding + VOICEVOX).
 
-Uses local VOICEVOX Engine API (http://127.0.0.1:50021):
-  - Official commentary: ずんだもん (speaker 3) x 四国めたん (speaker 2)
-  - AI Competitors: distinct VOICEVOX characters (resolved dynamically from /speakers)
-Renders clean VCT/LCK-inspired official league broadcast overlays (1080x1920, 30fps).
+Design rules distilled from real YouTube Shorts visual benchmark (VCT / LoL / M-League / 1M+ Werewolf):
+  - Full-bleed 9:16 3D tabletop studio footage for maximum vertical punch.
+  - Top 11% (y=0..215): Sleek VCT-style dark gradient brand header with ONE minimal centered
+    monochrome `AGL` emblem + `MATCH #3030` (eliminates duplicate corner HUD clutter).
+  - Center (y=12%..62%): 100% unobstructed 2.5D character faces & tabletop action.
+  - Caption band (y=63%..74%): NO boxy rectangles — crisp centered white bold Gothic with
+    speaker-colored double stroke + outer drop shadow + inline 42px portrait badge.
+  - Bottom 24% (y=76%..100%): Strictly empty safe zone for YouTube Shorts UI chrome.
 """
 
 from __future__ import annotations
@@ -34,7 +38,6 @@ FONT_CANDIDATES = [
     r"C:\Windows\Fonts\msgothic.ttc",
 ]
 
-# Preferred VOICEVOX speaker names for commentary & players
 PREFERRED_CAST: dict[str, list[tuple[str, str]]] = {
     "zundamon": [("ずんだもん", "ノーマル"), ("ずんだもん", "あまあま")],
     "metan": [("四国めたん", "ノーマル"), ("四国めたん", "ツンツン")],
@@ -44,6 +47,27 @@ PREFERRED_CAST: dict[str, list[tuple[str, str]]] = {
     "Kestrel": [("白上虎太郎", "ふつう"), ("玄野武宏", "ノーマル")],
     "Orion": [("玄野武宏", "ノーマル"), ("青山龍星", "ノーマル")],
     "Lyra": [("冥鳴ひまり", "ノーマル"), ("春日部つむぎ", "ノーマル")],
+}
+
+# Speaker-coded stroke colors (instant attribution without clunky boxes)
+SPEAKER_COLORS: dict[str, tuple[int, int, int, int]] = {
+    "zundamon": (22, 163, 74, 255),    # Zundamon vibrant green
+    "metan": (219, 39, 119, 255),      # Metan crisp magenta-rose
+    "Cygni": (2, 132, 199, 255),       # Seer cyan-blue
+    "Vega": (225, 29, 72, 255),        # Vega crimson
+    "Draco": (124, 58, 237, 255),      # Draco wolf indigo-violet
+    "Kestrel": (14, 165, 233, 255),
+    "Orion": (217, 119, 6, 255),
+    "Lyra": (16, 185, 129, 255),
+}
+
+PORTRAIT_FILES: dict[str, str] = {
+    "Kestrel": "studio/assets/kestrel.jpg",
+    "Vega": "studio/assets/vega.jpg",
+    "Orion": "studio/assets/orion.jpg",
+    "Lyra": "studio/assets/lyra.jpg",
+    "Cygni": "studio/assets/cygni.jpg",
+    "Draco": "studio/assets/draco.jpg",
 }
 
 
@@ -58,7 +82,6 @@ def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 
 
 def resolve_voicevox_speakers(base_url: str = VOICEVOX_URL) -> dict[str, int]:
-    """Fetch /speakers from running VOICEVOX engine and map cast keys to speaker IDs."""
     with urllib.request.urlopen(f"{base_url}/speakers", timeout=5) as resp:
         speakers = json.loads(resp.read().decode("utf-8"))
 
@@ -85,7 +108,6 @@ def resolve_voicevox_speakers(base_url: str = VOICEVOX_URL) -> dict[str, int]:
 
 
 def synth_voicevox(text: str, speaker_id: int, speed: float, out_wav: Path, base_url: str = VOICEVOX_URL) -> float:
-    """Synthesize speech via VOICEVOX REST API and return audio duration in seconds."""
     q_url = f"{base_url}/audio_query?{urllib.parse.urlencode({'text': text, 'speaker': speaker_id})}"
     req = urllib.request.Request(q_url, data=b"", method="POST")
     with urllib.request.urlopen(req, timeout=30) as resp:
@@ -125,7 +147,6 @@ def _write_stereo_wav(path: Path, samples: list[float]) -> None:
 
 
 def make_sfx_wav(kind: str, out_wav: Path) -> None:
-    """Generate crisp esports sound design SFX (sub-bass drop, riser+drop, chime, token, fanfare)."""
     dur = 0.65 if kind in ("riser_drop", "fanfare") else 0.38
     n = int(SAMPLE_RATE * dur)
     samples = [0.0] * n
@@ -167,104 +188,147 @@ def make_sfx_wav(kind: str, out_wav: Path) -> None:
 
 
 def make_esports_bgm(duration_sec: float, out_wav: Path) -> None:
-    """Generate a sleek, energetic 124 BPM esports broadcast underscore beat."""
     n = int(SAMPLE_RATE * (duration_sec + 1.0))
     bpm = 124.0
     beat_sec = 60.0 / bpm
-    bass_notes = [73.42, 73.42, 87.31, 65.41]  # D2, D2, F2, C2
+    bass_notes = [73.42, 73.42, 87.31, 65.41]
     samples = [0.0] * n
     for i in range(n):
         t = i / SAMPLE_RATE
         beat_idx = int(t / beat_sec)
         bt = t % beat_sec
-        # Tight kick on every beat
         kick_f = 110.0 * math.exp(-bt * 24.0) + 42.0
         kick = 0.24 * math.exp(-bt * 16.0) * math.sin(2 * math.pi * kick_f * bt)
-        # Subtle pulsing synth bass
         note = bass_notes[(beat_idx // 4) % len(bass_notes)]
         pulse = 0.08 * (0.4 + 0.6 * math.exp(-(bt % (beat_sec / 2)) * 10.0)) * math.sin(2 * math.pi * note * t)
         samples[i] = kick + pulse
     _write_stereo_wav(out_wav, samples)
 
 
-def _draw_outlined_text(draw: ImageDraw.ImageDraw, pos: tuple[int, int], text: str, font: Any, fill: tuple, outline: tuple = (10, 14, 24, 255), stroke: int = 7) -> None:
-    x, y = pos
-    draw.text((x, y), text, font=font, fill=fill, stroke_width=stroke, stroke_fill=outline)
+def _draw_double_stroke_centered(
+    draw: ImageDraw.ImageDraw,
+    center_x: int,
+    y: int,
+    text: str,
+    font: Any,
+    fill: tuple,
+    inner_stroke: tuple,
+    outer_shadow: tuple = (8, 12, 20, 235),
+) -> int:
+    """Draw 2-layer outlined Japanese caption (outer dark shadow + speaker-color border + bright fill)."""
+    bbox = draw.textbbox((0, 0), text, font=font)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    x = center_x - tw // 2
+    # Outer dark shadow halo
+    draw.text((x, y + 4), text, font=font, fill=outer_shadow, stroke_width=13, stroke_fill=outer_shadow)
+    # Speaker-colored stroke + crisp bright fill
+    draw.text((x, y), text, font=font, fill=fill, stroke_width=7, stroke_fill=inner_stroke)
+    return th
 
 
-def render_official_overlay(cut: dict[str, Any], out_png: Path) -> None:
-    """Render sleek VCT/LCK-inspired AGL Official Broadcast overlay PNG (1080x1920 RGBA)."""
+def _wrap_short_lines(text: str, max_chars: int = 12) -> list[str]:
+    clean = text.replace("「", "").replace("」", "")
+    if len(clean) <= max_chars:
+        return [text]
+    mid = len(text) // 2
+    # Try splitting near punctuation if available
+    for sep in ("、", "！", "？", " ", "　"):
+        idx = text.find(sep)
+        if 3 <= idx <= max_chars:
+            return [text[: idx + 1].strip(), text[idx + 1 :].strip()]
+    return [text[:mid], text[mid:]]
+
+
+def render_official_overlay(cut: dict[str, Any], repo_root: Path, out_png: Path) -> None:
+    """Render full-bleed 9:16 VCT/LoL-grade AGL official broadcast overlay."""
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    # Darken backdrop slightly on freeze-frame subtext reveal for dramatic focus
+    # Darken backdrop subtly on freeze-frame subtext reveal
     if cut.get("freeze_frame"):
-        draw.rectangle([(0, 0), (W, H)], fill=(8, 12, 22, 115))
+        draw.rectangle([(0, 0), (W, H)], fill=(8, 11, 20, 120))
 
-    f_logo = _load_font(28)
-    f_meta = _load_font(22)
-    f_badge = _load_font(24)
-    f_head = _load_font(60)
-    f_sub = _load_font(30)
-    f_th_lbl = _load_font(22)
-    f_th_txt = _load_font(34)
+    # 1. VCT/LoL-style Top Brand Header Bar (y=0..205): covers raw studio corner HUD cleanly
+    for y in range(205):
+        alpha = 248 if y < 145 else int(248 * (1.0 - (y - 145) / 60.0))
+        draw.line([(0, y), (W, y)], fill=(10, 14, 24, max(0, alpha)))
 
-    # 1. Official Top Broadcast Header (Safe from top edge: y=110)
-    draw.rounded_rectangle([(44, 110), (144, 160)], radius=6, fill=(14, 165, 233, 255))
-    draw.text((64, 119), "AGL", font=f_logo, fill=(255, 255, 255, 255))
-    draw.rounded_rectangle([(154, 110), (540, 160)], radius=6, fill=(15, 23, 42, 225))
-    draw.text((174, 123), f"OFFICIAL // {cut.get('model_tag', 'MATCH #3030')}", font=f_meta, fill=(226, 232, 240, 255))
+    # Single minimalist centered monochrome brand emblem + match tag (zero corner bloat!)
+    f_emblem = _load_font(28)
+    f_submeta = _load_font(20)
+    brand_text = "AGL"
+    bb = draw.textbbox((0, 0), brand_text, font=f_emblem)
+    bw = bb[2] - bb[0]
+    # Tiny crisp left accent mark + centered monochrome AGL
+    cx = W // 2
+    draw.rectangle([(cx - bw // 2 - 22, 74), (cx - bw // 2 - 14, 102)], fill=(56, 189, 248, 255))
+    draw.text((cx - bw // 2, 70), brand_text, font=f_emblem, fill=(255, 255, 255, 255))
 
-    # 2. Active Speaker / Player Broadcast Lower-Third Plate (Safe zone: y=1080..1460, right margin >= 150px)
+    meta_line = f"AI GAMING LEAGUE  ·  MATCH #3030  ·  {cut.get('model_tag', '')}"
+    mb = draw.textbbox((0, 0), meta_line, font=f_submeta)
+    draw.text((cx - (mb[2] - mb[0]) // 2, 114), meta_line, font=f_submeta, fill=(148, 163, 184, 255))
+
+    # Thin crisp bottom rule under brand header
+    draw.line([(W // 2 - 140, 152), (W // 2 + 140, 152)], fill=(255, 255, 255, 55), width=2)
+
+    # 2. Live Caption Zone (y = 63%..74% = 1210..1420, shifted slightly left of right-rail Likes: center_x=490)
+    # Leaves center faces (y=210..1180) and bottom YouTube UI (y=1460..1920) 100% untouched!
+    speaker = cut["speaker"]
+    stroke_col = SPEAKER_COLORS.get(speaker, (14, 165, 233, 255))
     style = cut.get("style", "normal")
-    accent_map = {
-        "hook": (244, 63, 94, 255),
-        "danger": (244, 63, 94, 255),
-        "player_danger": (244, 63, 94, 255),
-        "player_wolf": (225, 29, 72, 255),
-        "player_seer": (14, 165, 233, 255),
-        "player_hero": (245, 158, 11, 255),
-        "highlight": (245, 158, 11, 255),
-        "analyst": (56, 189, 248, 255),
-        "finale": (245, 158, 11, 255),
-    }
-    accent = accent_map.get(style, (14, 165, 233, 255))
+    fill_col = (254, 240, 138, 255) if style in ("hook", "player_hero", "highlight", "finale") else (255, 255, 255, 255)
 
-    # Role / Speaker Broadcast Tag
-    speaker = cut["speaker"].upper()
-    if speaker == "ZUNDAMON":
-        speaker_disp = "解説 // ずんだもん"
-    elif speaker == "METAN":
-        speaker_disp = "公式分析 // 四国めたん"
+    safe_cx = 495  # Keeps >= 140px clear of right-side YouTube Like/Comment rail
+
+    # Inline compact speaker identity pill (portrait + name, zero giant lower-third bar)
+    f_name = _load_font(23)
+    if speaker == "zundamon":
+        sp_label = "ずんだもん · 公式解説"
+    elif speaker == "metan":
+        sp_label = "四国めたん · 公式分析"
     else:
-        speaker_disp = f"PLAYER // {speaker}  [{cut.get('role_badge', '')}]"
+        sp_label = f"{speaker.upper()}  [{cut.get('model_tag', '')}]"
 
-    tag_y = 270
-    draw.rectangle([(48, tag_y), (60, tag_y + 44)], fill=accent)
-    draw.rectangle([(60, tag_y), (780, tag_y + 44)], fill=(15, 23, 42, 235))
-    draw.text((78, tag_y + 8), speaker_disp, font=f_badge, fill=(248, 250, 252, 255))
+    nb = draw.textbbox((0, 0), sp_label, font=f_name)
+    nw = nb[2] - nb[0]
+    has_portrait = speaker in PORTRAIT_FILES and (repo_root / PORTRAIT_FILES[speaker]).exists()
+    pill_w = nw + (68 if has_portrait else 34)
+    pill_h = 44
+    px0 = safe_cx - pill_w // 2
+    py0 = 1175
 
-    # Main Kinetic Headline (Bold, clean, high contrast, strictly inside safe zone)
-    headline = cut.get("headline", "")
-    head_fill = (254, 240, 138, 255) if style in ("hook", "player_hero", "highlight", "finale") else (255, 255, 255, 255)
-    _draw_outlined_text(draw, (48, tag_y + 60), headline, f_head, fill=head_fill, stroke=8)
+    draw.rounded_rectangle([(px0, py0), (px0 + pill_w, py0 + pill_h)], radius=22, fill=(12, 16, 26, 225), outline=stroke_col, width=3)
+    if has_portrait:
+        p_img = Image.open(repo_root / PORTRAIT_FILES[speaker]).convert("RGBA").resize((34, 34))
+        mask = Image.new("L", (34, 34), 0)
+        ImageDraw.Draw(mask).ellipse([(0, 0), (34, 34)], fill=255)
+        img.paste(p_img, (px0 + 7, py0 + 5), mask)
+        draw.text((px0 + 50, py0 + 9), sp_label, font=f_name, fill=(248, 250, 252, 255))
+    else:
+        draw.ellipse([(px0 + 14, py0 + 15), (px0 + 28, py0 + 29)], fill=stroke_col)
+        draw.text((px0 + 36, py0 + 9), sp_label, font=f_name, fill=(248, 250, 252, 255))
 
-    if cut.get("subline"):
-        _draw_outlined_text(draw, (52, tag_y + 142), cut["subline"], f_sub, fill=(203, 213, 225, 255), stroke=5)
+    # Double-stroke punchy Japanese caption (1-2 short lines, zero box!)
+    f_cap = _load_font(56)
+    lines = _wrap_short_lines(cut.get("headline", ""), max_chars=12)[:2]
+    cy = 1236
+    for ln in lines:
+        th = _draw_double_stroke_centered(draw, safe_cx, cy, ln, f_cap, fill=fill_col, inner_stroke=stroke_col)
+        cy += th + 18
 
-    # 3. Time-Axis Classified Subtext Card (only on freeze-frame reveal!)
+    # 3. Time-Axis Classified Subtext Reveal (compact high-contrast strip directly below caption, strictly above y=1470)
     if cut.get("thought_reveal"):
-        cy0, cy1 = 1350, 1545
-        draw.rounded_rectangle([(48, cy0), (920, cy1)], radius=14, fill=(38, 16, 78, 242), outline=(167, 139, 250, 255), width=4)
-        draw.rounded_rectangle([(68, cy0 + 18), (470, cy0 + 54)], radius=6, fill=(124, 58, 237, 255))
-        draw.text((82, cy0 + 24), f"SUBTEXT // {cut.get('thought_speaker', 'AI')}", font=f_th_lbl, fill=(255, 255, 255, 255))
-        # Wrap thought text cleanly
-        txt = cut["thought_reveal"]
-        lines = [txt[i:i + 22] for i in range(0, len(txt), 22)][:2]
-        ty = cy0 + 72
-        for ln in lines:
-            draw.text((70, ty), f"「{ln}」" if len(lines) == 1 else ln, font=f_th_txt, fill=(245, 243, 255, 255))
-            ty += 46
+        f_th_tag = _load_font(20)
+        f_th = _load_font(30)
+        ty0 = min(cy + 10, 1365)
+        ty1 = min(ty0 + 98, 1465)
+        draw.rounded_rectangle([(64, ty0), (924, ty1)], radius=12, fill=(36, 14, 74, 240), outline=(167, 139, 250, 255), width=3)
+        draw.text((86, ty0 + 12), f"SUBTEXT // {cut.get('thought_speaker', 'AI')}", font=f_th_tag, fill=(196, 181, 253, 255))
+        t_txt = cut["thought_reveal"]
+        if len(t_txt) > 25:
+            t_txt = t_txt[:24] + "…"
+        draw.text((86, ty0 + 44), f"「{t_txt}」", font=f_th, fill=(255, 255, 255, 255))
 
     img.save(out_png)
 
@@ -284,7 +348,7 @@ def compose_official_highlight(storyboard_path: Path, output_mp4: Path) -> Path:
         seg_paths: list[Path] = []
         total_dur = 0.0
 
-        for idx, cut in enumerate(sb["cuts"]):
+        for cut in sb["cuts"]:
             cid = cut["id"]
             sid = speakers[cut["speaker"]]
             voice_wav = tmp_dir / f"{cid}_voice.wav"
@@ -293,11 +357,9 @@ def compose_official_highlight(storyboard_path: Path, output_mp4: Path) -> Path:
             seg_dur = round(pre + v_dur + 0.14, 3)
             total_dur += seg_dur
 
-            # Render crisp broadcast overlay PNG
             ov_png = tmp_dir / f"{cid}_ov.png"
-            render_official_overlay(cut, ov_png)
+            render_official_overlay(cut, repo_root, ov_png)
 
-            # Prepare SFX audio track if needed
             sfx_kind = cut.get("sfx", "none")
             clip_path = (repo_root / cut["clip"]).resolve()
             seg_mp4 = tmp_dir / f"{cid}_seg.mp4"
@@ -346,7 +408,6 @@ def compose_official_highlight(storyboard_path: Path, output_mp4: Path) -> Path:
             seg_paths.append(seg_mp4)
             print(f"[AGL Official] Built {cid} ({cut['speaker']}, {seg_dur:.2f}s)")
 
-        # Concat all cuts
         concat_txt = tmp_dir / "concat.txt"
         concat_txt.write_text("\n".join(f"file '{p.as_posix()}'" for p in seg_paths), encoding="utf-8")
         raw_mp4 = tmp_dir / "raw_concat.mp4"
@@ -355,7 +416,6 @@ def compose_official_highlight(storyboard_path: Path, output_mp4: Path) -> Path:
             check=True,
         )
 
-        # Mix sleek 124 BPM esports BGM underneath
         bgm_wav = tmp_dir / "bgm.wav"
         make_esports_bgm(total_dur, bgm_wav)
         subprocess.run(
