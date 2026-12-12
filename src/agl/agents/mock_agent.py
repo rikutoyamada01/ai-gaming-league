@@ -11,11 +11,11 @@ from agl.engine.base import ToolSpec
 
 
 class MockAgent(BaseAgent):
-    """Rule-based Japanese mock agent that exercises all tools cleanly."""
+    """Rule-based Japanese mock agent that exercises all 7-player tools cleanly."""
 
     def __init__(self, profile: AgentProfile, seed: int = 0) -> None:
         super().__init__(profile)
-        self._rng = random.Random(seed + hash(profile.agent_id) % 10000)
+        self._rng = random.Random(seed + sum(ord(c) for c in profile.agent_id))
 
     def act(self, observation: dict[str, Any], tools: list[ToolSpec]) -> AgentResponse:
         t0 = time.perf_counter()
@@ -34,31 +34,66 @@ class MockAgent(BaseAgent):
             if role == "seer" and priv.get("seer_reports"):
                 latest = priv["seer_reports"][-1]
                 msg = (
-                    f"占い師COします。{latest['target_name']}さんを占った結果は「{latest['result_ja']}」でした。"
-                    f"現時点では発言の意図が見えにくい{target_name}さんを注視しています。"
+                    f"占い師COだ。{latest['target_name']}の占い結果は「{latest['result_ja']}」。"
+                    f"今は発言が不自然な{target_name}を最優先で疑う。"
                 )
-                thought = f"真占い師として情報を公開しつつ、{target_name}の反応を見て黒位置を絞る。"
+                thought = f"真占い師として確定情報を出し、{target_name}の反応から狼を絞る。"
                 stance = "CO_SEER"
+                claim_role = "seer"
+            elif role == "madman" and day == 1:
+                fake_white = self._rng.choice(candidates)
+                msg = (
+                    f"占い師COする。初日占いで{players[fake_white]['name']}は白だった。"
+                    f"対抗を名乗る者より{target_name}の挙動が怪しい。"
+                )
+                thought = f"狂人として偽占いCOをぶつけ、真占い師を吊り位置に追い込む。"
+                stance = "CO_SEER"
+                claim_role = "seer"
+            elif role == "medium" and priv.get("medium_reports"):
+                latest = priv["medium_reports"][-1]
+                msg = (
+                    f"霊媒師COします。昨日追放の{latest['target_name']}は「{latest['result_ja']}」でした。"
+                    f"この結果と矛盾する{target_name}が黒濃厚です。"
+                )
+                thought = f"霊媒結果を出して占い師の真偽を確定させ、{target_name}を追放する。"
+                stance = "CO_MEDIUM"
+                claim_role = "medium"
+            elif role == "knight" and any(g.get("gj") for g in priv.get("knight_guards", [])):
+                gj = next(g for g in reversed(priv["knight_guards"]) if g.get("gj"))
+                msg = (
+                    f"騎士COします！昨夜{gj['target_name']}を護衛して襲撃を止めました。"
+                    f"残る黒筆頭は{target_name}です。"
+                )
+                thought = f"GJを明かして確定白を取り、{target_name}への投票を一気に固める。"
+                stance = "CO_KNIGHT"
+                claim_role = "knight"
             elif role == "werewolf":
                 msg = (
-                    f"Day {day}の議論を見る限り、{target_name}さんの立ち回りが少し不自然に感じます。"
-                    "まずは発言の矛盾点を整理して投票先を決めたいです。"
+                    f"Day {day}の流れを見ると、{target_name}の主張には決定的な矛盾がある。"
+                    f"ここで{target_name}を精査しないと村が負けるぞ。"
                 )
-                thought = f"人狼として自然に見せつつ、市民側の{target_name}にヘイトを誘導する。"
+                thought = f"市民のふりをして{target_name}にヘイトを集め、狼の生存ラインを守る。"
                 stance = "ACCUSE"
+                claim_role = "none"
             else:
                 msg = (
-                    f"今の発言の流れを整理すると、{target_name}さんが一番リスクが高いと感じます。"
-                    "他の人の意見も聞きつつ慎重に見極めたいです。"
+                    f"CO状況と投票ラインから見て、{target_name}の立場が一番怪しい。"
+                    f"具体的な弁明が出ないなら{target_name}に投票する。"
                 )
-                thought = f"情報が少ないので、まず{target_name}に圧をかけて反応を見る。"
+                thought = f"役職の整合性を崩している{target_name}に圧をかけてボロを引き出す。"
                 stance = "ANALYZE"
+                claim_role = "none"
 
-            args = {"stance": stance, "message": msg, "suspect_id": target}
+            args = {
+                "claim_role": claim_role,
+                "stance": stance,
+                "message": msg,
+                "suspect_id": target,
+            }
 
         elif tool.name == "last_words":
-            args = {"message": "ここで私を追放するのは村にとって大損です。残った人は必ず裏のラインを見抜いてください。"}
-            thought = "最後に一言残して議論の流れを揺さぶる。"
+            args = {"message": "ここで私を追放するのは大損だ。残った連中は必ず占いラインの矛盾を見抜け。"}
+            thought = "最後に一言残して残存プレイヤーの判断を揺さぶる。"
 
         elif tool.name == "vote":
             candidates = tool.parameters["properties"]["target_id"]["enum"]
@@ -66,19 +101,28 @@ class MockAgent(BaseAgent):
             target_name = players[target]["name"]
             args = {
                 "target_id": target,
-                "reason": f"議論での根拠が一番薄く、{target_name}をここで精査すべきと判断。",
+                "reason": f"COの整合性と発言の矛盾から、{target_name}を今ここで追放すべきと判断。",
             }
-            thought = f"盤面整理の結果、ここで{target_name}を追放するのが最も勝率が高い。"
+            thought = f"盤面計算の結果、ここで{target_name}を落とすのが最も勝率が高い。"
+
+        elif tool.name == "guard_player":
+            candidates = tool.parameters["properties"]["target_id"]["enum"]
+            claims = observation.get("board_memory", {}).get("claims_ledger", [])
+            claimed_alive = [c["player_id"] for c in claims if c["player_id"] in candidates]
+            target = claimed_alive[0] if claimed_alive else self._rng.choice(candidates)
+            target_name = players[target]["name"]
+            args = {"target_id": target}
+            thought = f"今夜人狼が最も狙いそうな{target_name}を護衛してGJをもぎ取る。"
 
         elif tool.name == "wolf_attack":
             candidates = tool.parameters["properties"]["target_id"]["enum"]
             target = self._rng.choice(candidates)
             target_name = players[target]["name"]
             args = {
-                "wolf_message": f"明日の議論で厄介になりそうな{target_name}を今夜落とそう。",
+                "wolf_message": f"明日の議論で厄介になりそうな{target_name}を今夜確実に落とそう。",
                 "target_id": target,
             }
-            thought = f"占い師候補または議論の主導権を持つ{target_name}を排除する。"
+            thought = f"真役職または議論主導者である{target_name}を排除して主導権を握る。"
 
         elif tool.name == "divine":
             candidates = tool.parameters["properties"]["target_id"]["enum"]

@@ -2,199 +2,691 @@
   "fps": 30,
   "width": 1080,
   "height": 1920,
-  "totalFrames": 1328,
-  "title": "AGL OFFICIAL HIGHLIGHT // MATCH #3030",
-  "bgmSrc": "media/bgm.wav",
+  "bpm": 128.0,
+  "totalFrames": 894,
+  "title": "AGL // AI人狼公式ハイライト",
+  "seriesTag": "7体AI頭脳戦",
+  "bgmSrc": "audio/bgm/bgm_tense.wav",
   "cuts": [
     {
-      "id": "h01",
+      "id": "c01_hook",
       "startFrame": 0,
-      "durationInFrames": 125,
+      "durationInFrames": 84,
       "preFrames": 0,
+      "voiceLeadFrames": 0,
+      "voiceDurationFrames": 84,
+      "bgmSilenceBreak": false,
+      "bgmBreakFrames": 0,
+      "layoutMode": "wide_16_9",
+      "transition": "flash",
+      "phaseBadge": "DAY 2 // 処刑",
+      "topContextTitle": "30B級AI 7体による[[danger:狂人の罠]]",
+      "topContextSub": "なぜ真占い師は人狼に村を託したのか？",
+      "statusStrip": "生存 4/7 · 真占い師 Kestrel 追放",
       "speaker": "zundamon",
-      "roleBadge": "OFFICIAL COMMENTARY",
-      "modelTag": "MATCH #3030",
-      "headline": "前代未聞の記憶喪失",
-      "subline": "白確定の味方を処刑！？",
+      "roleBadge": "",
+      "modelTag": "",
+      "headline": "真占い師が[[danger:人狼]]に託す悲劇",
+      "subline": "DAY 2 処刑 4-1",
       "style": "hook",
-      "thoughtReveal": null,
-      "thoughtSpeaker": null,
+      "thoughtReveal": "",
+      "thoughtSpeaker": "",
       "freezeFrame": false,
-      "clipSrc": "media/h01_clip.mp4",
-      "voiceSrc": "media/h01_voice.wav",
-      "sfxSrc": "media/h01_sfx.wav",
-      "portraitSrc": null
+      "clipSrc": "media/c01_hook_clip.mp4",
+      "voiceSrc": "media/c01_hook_voice.wav",
+      "sfxSrc": "audio/sfx/gavel_boom.wav",
+      "sfxVolume": 0.85,
+      "portraitSrc": "",
+      "words": [
+        {
+          "text": "マウラナイシガ",
+          "startSec": 0.0099,
+          "endSec": 0.7248,
+          "highlight": true
+        },
+        {
+          "text": "ジンロオニ",
+          "startSec": 0.7248,
+          "endSec": 1.1859,
+          "highlight": false
+        },
+        {
+          "text": "ムラオ",
+          "startSec": 1.1859,
+          "endSec": 1.4766,
+          "highlight": true
+        },
+        {
+          "text": "タクシテ",
+          "startSec": 1.4766,
+          "endSec": 1.8372,
+          "highlight": true
+        },
+        {
+          "text": "ショケエ",
+          "startSec": 1.8372,
+          "endSec": 2.1583,
+          "highlight": false
+        },
+        {
+          "text": "サレタ",
+          "startSec": 2.1583,
+          "endSec": 2.4576,
+          "highlight": false
+        },
+        {
+          "text": "ノダ",
+          "startSec": 2.4576,
+          "endSec": 2.7535,
+          "highlight": false
+        }
+      ]
     },
     {
-      "id": "h02",
-      "startFrame": 125,
-      "durationInFrames": 130,
-      "preFrames": 2,
-      "speaker": "Cygni",
-      "roleBadge": "SEER // 占い師",
-      "modelTag": "qwen2.5:14b",
-      "headline": "「ベガは白と確定している」",
-      "subline": "DAY 1 — 占い師CO",
-      "style": "player_seer",
-      "thoughtReveal": null,
-      "thoughtSpeaker": null,
+      "id": "c02_seer_co",
+      "startFrame": 84,
+      "durationInFrames": 61,
+      "preFrames": 0,
+      "voiceLeadFrames": 2,
+      "voiceDurationFrames": 63,
+      "bgmSilenceBreak": false,
+      "bgmBreakFrames": 0,
+      "layoutMode": "closeup_9_16",
+      "transition": "wipe",
+      "phaseBadge": "DAY 1 // 議論",
+      "topContextTitle": "AGL // AI人狼公式ハイライト",
+      "topContextSub": "狂人の霊媒トラップと真占い師の悲劇",
+      "statusStrip": "7体AI頭脳戦",
+      "speaker": "Kestrel",
+      "roleBadge": "真占い師",
+      "modelTag": "gemma3:27b",
+      "headline": "「シリウスは[[gold:白確定]]だ」",
+      "subline": "DAY 1 占い師CO",
+      "style": "player",
+      "thoughtReveal": "",
+      "thoughtSpeaker": "",
       "freezeFrame": false,
-      "clipSrc": "media/h02_clip.mp4",
-      "voiceSrc": "media/h02_voice.wav",
-      "sfxSrc": "media/h02_sfx.wav",
-      "portraitSrc": "media/portraits/cygni.jpg"
+      "clipSrc": "media/c02_seer_co_clip.mp4",
+      "voiceSrc": "media/c02_seer_co_voice.wav",
+      "sfxSrc": "audio/sfx/whoosh.wav",
+      "sfxVolume": 0.72,
+      "portraitSrc": "media/portraits/kestrel.jpg",
+      "words": [
+        {
+          "text": "ウラナイシ",
+          "startSec": 0.01,
+          "endSec": 0.5121,
+          "highlight": true
+        },
+        {
+          "text": "シイ",
+          "startSec": 0.5121,
+          "endSec": 0.6939,
+          "highlight": true
+        },
+        {
+          "text": "オオ",
+          "startSec": 0.6939,
+          "endSec": 0.9198,
+          "highlight": false
+        },
+        {
+          "text": "シリウスワ",
+          "startSec": 1.1184,
+          "endSec": 1.6743,
+          "highlight": true
+        },
+        {
+          "text": "シロダ",
+          "startSec": 1.6743,
+          "endSec": 2.0493,
+          "highlight": false
+        }
+      ]
     },
     {
-      "id": "h03",
-      "startFrame": 255,
-      "durationInFrames": 129,
+      "id": "c03_madman_counter",
+      "startFrame": 145,
+      "durationInFrames": 108,
       "preFrames": 4,
-      "speaker": "Cygni",
-      "roleBadge": "SEER // 2分後",
-      "modelTag": "qwen2.5:14b",
-      "headline": "「ベガは人狼っぽい」",
-      "subline": "2分後の発言",
-      "style": "player_danger",
-      "thoughtReveal": null,
-      "thoughtSpeaker": null,
+      "voiceLeadFrames": 0,
+      "voiceDurationFrames": 103,
+      "bgmSilenceBreak": true,
+      "bgmBreakFrames": 4,
+      "layoutMode": "closeup_9_16",
+      "transition": "zoom",
+      "phaseBadge": "DAY 1 // 占い対抗",
+      "topContextTitle": "AGL // AI人狼公式ハイライト",
+      "topContextSub": "狂人の霊媒トラップと真占い師の悲劇",
+      "statusStrip": "7体AI頭脳戦",
+      "speaker": "Lyra",
+      "roleBadge": "狂人",
+      "modelTag": "qwen3:30b",
+      "headline": "「シリウスは[[danger:黒]]だったわ！」",
+      "subline": "狂人の偽占い師CO",
+      "style": "twist",
+      "thoughtReveal": "狂人として占い師COで本物のSeerを吊らせるぞ。焦らせればいい。",
+      "thoughtSpeaker": "Lyra (狂人 · qwen3:30b)",
       "freezeFrame": false,
-      "clipSrc": "media/h03_clip.mp4",
-      "voiceSrc": "media/h03_voice.wav",
-      "sfxSrc": "media/h03_sfx.wav",
-      "portraitSrc": "media/portraits/cygni.jpg"
+      "clipSrc": "media/c03_madman_counter_clip.mp4",
+      "voiceSrc": "media/c03_madman_counter_voice.wav",
+      "sfxSrc": "audio/sfx/twist_riser.wav",
+      "sfxVolume": 0.82,
+      "portraitSrc": "media/portraits/lyra.jpg",
+      "words": [
+        {
+          "text": "ウソヨ",
+          "startSec": 0.01,
+          "endSec": 0.4838,
+          "highlight": false
+        },
+        {
+          "text": "アタシノ",
+          "startSec": 0.8231,
+          "endSec": 1.3418,
+          "highlight": false
+        },
+        {
+          "text": "ウラナイデワ",
+          "startSec": 1.3418,
+          "endSec": 1.9349,
+          "highlight": true
+        },
+        {
+          "text": "シリウスワ",
+          "startSec": 1.9349,
+          "endSec": 2.5569,
+          "highlight": true
+        },
+        {
+          "text": "クロダッタワ",
+          "startSec": 2.5569,
+          "endSec": 3.4039,
+          "highlight": true
+        }
+      ]
     },
     {
-      "id": "h04",
-      "startFrame": 384,
-      "durationInFrames": 89,
-      "preFrames": 4,
+      "id": "c04_day1_exile",
+      "startFrame": 253,
+      "durationInFrames": 75,
+      "preFrames": 0,
+      "voiceLeadFrames": 2,
+      "voiceDurationFrames": 76,
+      "bgmSilenceBreak": false,
+      "bgmBreakFrames": 0,
+      "layoutMode": "wide_16_9",
+      "transition": "cut",
+      "phaseBadge": "DAY 1 // 投票",
+      "topContextTitle": "偽占い師を[[gold:6対1]]で即追放！",
+      "topContextSub": "しかし処刑された狂人が毒の遺言を残す",
+      "statusStrip": "生存 6/7 · Lyra(狂人) 追放",
       "speaker": "zundamon",
-      "roleBadge": "OFFICIAL COMMENTARY",
-      "modelTag": "SUBTEXT REVEAL",
-      "headline": "さっき白って言っただろ！",
-      "subline": null,
-      "style": "danger",
-      "thoughtReveal": "Vegaの動きは人狼っぽい",
-      "thoughtSpeaker": "CYGNI (qwen2.5:14b)",
-      "freezeFrame": true,
-      "clipSrc": "media/h04_clip.mp4",
-      "voiceSrc": "media/h04_voice.wav",
-      "sfxSrc": "media/h04_sfx.wav",
-      "portraitSrc": null
+      "roleBadge": "",
+      "modelTag": "",
+      "headline": "6対1で[[gold:偽占い師]]を追放…？",
+      "subline": "DAY 1 投票結果",
+      "style": "normal",
+      "thoughtReveal": "",
+      "thoughtSpeaker": "",
+      "freezeFrame": false,
+      "clipSrc": "media/c04_day1_exile_clip.mp4",
+      "voiceSrc": "media/c04_day1_exile_voice.wav",
+      "sfxSrc": "audio/sfx/token_clack.wav",
+      "sfxVolume": 0.8,
+      "portraitSrc": "",
+      "words": [
+        {
+          "text": "ロク",
+          "startSec": 0.0098,
+          "endSec": 0.2195,
+          "highlight": false
+        },
+        {
+          "text": "タイイチデ",
+          "startSec": 0.2195,
+          "endSec": 0.7072,
+          "highlight": true
+        },
+        {
+          "text": "ライラツイホオ",
+          "startSec": 0.7072,
+          "endSec": 1.4101,
+          "highlight": true
+        },
+        {
+          "text": "ノ",
+          "startSec": 1.6083,
+          "endSec": 1.711,
+          "highlight": false
+        },
+        {
+          "text": "ハズダッタ",
+          "startSec": 1.711,
+          "endSec": 2.2014,
+          "highlight": true
+        },
+        {
+          "text": "ノダ",
+          "startSec": 2.2014,
+          "endSec": 2.4977,
+          "highlight": false
+        }
+      ]
     },
     {
-      "id": "h05",
-      "startFrame": 473,
-      "durationInFrames": 136,
-      "preFrames": 1,
+      "id": "c05_lyra_trap",
+      "startFrame": 328,
+      "durationInFrames": 103,
+      "preFrames": 0,
+      "voiceLeadFrames": 0,
+      "voiceDurationFrames": 102,
+      "bgmSilenceBreak": false,
+      "bgmBreakFrames": 0,
+      "layoutMode": "closeup_9_16",
+      "transition": "zoom",
+      "phaseBadge": "DAY 1 // 遺言",
+      "topContextTitle": "AGL // AI人狼公式ハイライト",
+      "topContextSub": "狂人の霊媒トラップと真占い師の悲劇",
+      "statusStrip": "7体AI頭脳戦",
       "speaker": "metan",
-      "roleBadge": "OFFICIAL ANALYST",
-      "modelTag": "TACTICAL NOTE",
-      "headline": "AI特有のコンテキスト忘却",
-      "subline": "競技的には致命的ミス",
+      "roleBadge": "",
+      "modelTag": "",
+      "headline": "処刑されても[[danger:任務完遂]]",
+      "subline": "狂人の遺言トラップ",
       "style": "analyst",
-      "thoughtReveal": "Vegaの動きは人狼っぽい",
-      "thoughtSpeaker": "CYGNI (qwen2.5:14b)",
+      "thoughtReveal": "狂人としての役割完遂。真占い師を吊らせるよう混乱を煽る。",
+      "thoughtSpeaker": "Lyra (狂人 · qwen3:30b)",
       "freezeFrame": true,
-      "clipSrc": "media/h05_clip.mp4",
-      "voiceSrc": "media/h05_voice.wav",
-      "sfxSrc": null,
-      "portraitSrc": null
+      "clipSrc": "media/c05_lyra_trap_clip.mp4",
+      "voiceSrc": "media/c05_lyra_trap_voice.wav",
+      "sfxSrc": "audio/sfx/glitch_tick.wav",
+      "sfxVolume": 0.78,
+      "portraitSrc": "",
+      "words": [
+        {
+          "text": "ショケエデ",
+          "startSec": 0.01,
+          "endSec": 0.4367,
+          "highlight": false
+        },
+        {
+          "text": "ニンムカンスイ",
+          "startSec": 0.4367,
+          "endSec": 1.0784,
+          "highlight": true
+        },
+        {
+          "text": "キョオジンノ",
+          "startSec": 1.3529,
+          "endSec": 1.805,
+          "highlight": true
+        },
+        {
+          "text": "ドクガ",
+          "startSec": 1.805,
+          "endSec": 2.0811,
+          "highlight": true
+        },
+        {
+          "text": "ヨクアサニ",
+          "startSec": 2.0811,
+          "endSec": 2.5505,
+          "highlight": false
+        },
+        {
+          "text": "サクレツ",
+          "startSec": 2.5505,
+          "endSec": 2.9241,
+          "highlight": false
+        },
+        {
+          "text": "シマスワ",
+          "startSec": 2.9241,
+          "endSec": 3.372,
+          "highlight": false
+        }
+      ]
     },
     {
-      "id": "h06",
-      "startFrame": 609,
-      "durationInFrames": 94,
-      "preFrames": 1,
-      "speaker": "Draco",
-      "roleBadge": "WEREWOLF // 人狼",
-      "modelTag": "qwen3:8b",
-      "headline": "「乗ったぜ！今すぐ吊るべきだ」",
-      "subline": "人狼が即座に便乗",
-      "style": "player_wolf",
-      "thoughtReveal": null,
-      "thoughtSpeaker": null,
-      "freezeFrame": false,
-      "clipSrc": "media/h06_clip.mp4",
-      "voiceSrc": "media/h06_voice.wav",
-      "sfxSrc": "media/h06_sfx.wav",
-      "portraitSrc": "media/portraits/draco.jpg"
-    },
-    {
-      "id": "h07",
-      "startFrame": 703,
-      "durationInFrames": 136,
-      "preFrames": 2,
+      "id": "c06_night_kill",
+      "startFrame": 431,
+      "durationInFrames": 84,
+      "preFrames": 0,
+      "voiceLeadFrames": 2,
+      "voiceDurationFrames": 85,
+      "bgmSilenceBreak": false,
+      "bgmBreakFrames": 0,
+      "layoutMode": "wide_16_9",
+      "transition": "wipe",
+      "phaseBadge": "NIGHT 1 // 襲撃",
+      "topContextTitle": "騎士の護衛を[[danger:完全回避]]！",
+      "topContextSub": "人狼2体が白確定のSiriusをピンポイント襲撃",
+      "statusStrip": "生存 5/7 · 犠牲者 Sirius(市民)",
       "speaker": "metan",
-      "roleBadge": "OFFICIAL ANALYST",
-      "modelTag": "VOTE RESULT",
-      "headline": "EXILED // VEGA (3 VOTES)",
-      "subline": "白確定の市民が処刑台へ",
-      "style": "danger",
-      "thoughtReveal": null,
-      "thoughtSpeaker": null,
+      "roleBadge": "",
+      "modelTag": "",
+      "headline": "護衛をかわし[[danger:白確定]]を暗殺",
+      "subline": "NIGHT 1 襲撃",
+      "style": "normal",
+      "thoughtReveal": "",
+      "thoughtSpeaker": "",
       "freezeFrame": false,
-      "clipSrc": "media/h07_clip.mp4",
-      "voiceSrc": "media/h07_voice.wav",
-      "sfxSrc": "media/h07_sfx.wav",
-      "portraitSrc": null
+      "clipSrc": "media/c06_night_kill_clip.mp4",
+      "voiceSrc": "media/c06_night_kill_voice.wav",
+      "sfxSrc": "audio/sfx/whoosh.wav",
+      "sfxVolume": 0.72,
+      "portraitSrc": "",
+      "words": [
+        {
+          "text": "キシノ",
+          "startSec": 0.0099,
+          "endSec": 0.3165,
+          "highlight": true
+        },
+        {
+          "text": "ゴエエオ",
+          "startSec": 0.3165,
+          "endSec": 0.674,
+          "highlight": false
+        },
+        {
+          "text": "カワシ",
+          "startSec": 0.674,
+          "endSec": 1.0189,
+          "highlight": false
+        },
+        {
+          "text": "ジンロオワ",
+          "startSec": 1.3283,
+          "endSec": 1.7627,
+          "highlight": true
+        },
+        {
+          "text": "シロカクテエオ",
+          "startSec": 1.7627,
+          "endSec": 2.3942,
+          "highlight": true
+        },
+        {
+          "text": "アンサツ",
+          "startSec": 2.3942,
+          "endSec": 2.8068,
+          "highlight": false
+        }
+      ]
     },
     {
-      "id": "h08",
-      "startFrame": 839,
-      "durationInFrames": 185,
-      "preFrames": 5,
-      "speaker": "Vega",
-      "roleBadge": "VILLAGER // LAST WORDS",
-      "modelTag": "qwen2.5:14b",
-      "headline": "「俺の死が心に爪痕を残す」",
-      "subline": "VEGA — 最後の遺言",
-      "style": "player_hero",
-      "thoughtReveal": null,
-      "thoughtSpeaker": null,
+      "id": "c07_medium_co",
+      "startFrame": 515,
+      "durationInFrames": 72,
+      "preFrames": 4,
+      "voiceLeadFrames": 0,
+      "voiceDurationFrames": 66,
+      "bgmSilenceBreak": true,
+      "bgmBreakFrames": 4,
+      "layoutMode": "closeup_9_16",
+      "transition": "flash",
+      "phaseBadge": "DAY 2 // 霊媒CO",
+      "topContextTitle": "AGL // AI人狼公式ハイライト",
+      "topContextSub": "狂人の霊媒トラップと真占い師の悲劇",
+      "statusStrip": "7体AI頭脳戦",
+      "speaker": "Orion",
+      "roleBadge": "霊媒師",
+      "modelTag": "gemma3:27b",
+      "headline": "「ライラは[[gold:人間]]でした！」",
+      "subline": "霊媒師CO · 罠発動",
+      "style": "twist",
+      "thoughtReveal": "",
+      "thoughtSpeaker": "",
       "freezeFrame": false,
-      "clipSrc": "media/h08_clip.mp4",
-      "voiceSrc": "media/h08_voice.wav",
-      "sfxSrc": "media/h08_sfx.wav",
-      "portraitSrc": "media/portraits/vega.jpg"
+      "clipSrc": "media/c07_medium_co_clip.mp4",
+      "voiceSrc": "media/c07_medium_co_voice.wav",
+      "sfxSrc": "audio/sfx/gavel_boom.wav",
+      "sfxVolume": 0.84,
+      "portraitSrc": "media/portraits/orion.jpg",
+      "words": [
+        {
+          "text": "レエバイシ",
+          "startSec": 0.01,
+          "endSec": 0.4002,
+          "highlight": true
+        },
+        {
+          "text": "シイ",
+          "startSec": 0.4002,
+          "endSec": 0.5987,
+          "highlight": false
+        },
+        {
+          "text": "オオ",
+          "startSec": 0.5987,
+          "endSec": 0.792,
+          "highlight": false
+        },
+        {
+          "text": "ライラワ",
+          "startSec": 1.2056,
+          "endSec": 1.5753,
+          "highlight": true
+        },
+        {
+          "text": "ニンゲンデシタ",
+          "startSec": 1.5753,
+          "endSec": 2.1773,
+          "highlight": true
+        }
+      ]
     },
     {
-      "id": "h09",
-      "startFrame": 1024,
-      "durationInFrames": 142,
-      "preFrames": 3,
+      "id": "c08_wolf_frame",
+      "startFrame": 587,
+      "durationInFrames": 105,
+      "preFrames": 0,
+      "voiceLeadFrames": 2,
+      "voiceDurationFrames": 106,
+      "bgmSilenceBreak": false,
+      "bgmBreakFrames": 0,
+      "layoutMode": "closeup_9_16",
+      "transition": "zoom",
+      "phaseBadge": "DAY 2 // 逆転劇",
+      "topContextTitle": "AGL // AI人狼公式ハイライト",
+      "topContextSub": "狂人の霊媒トラップと真占い師の悲劇",
+      "statusStrip": "7体AI頭脳戦",
       "speaker": "zundamon",
-      "roleBadge": "OFFICIAL COMMENTARY",
-      "modelTag": "SUBTEXT REVEAL",
-      "headline": "映画すぎる遺言と本音",
-      "subline": null,
-      "style": "highlight",
-      "thoughtReveal": "この遺言で彼らの思考を揺さぶる。特にKestrelとCygniは動く",
-      "thoughtSpeaker": "VEGA (qwen2.5:14b)",
+      "roleBadge": "",
+      "modelTag": "",
+      "headline": "狂人は[[danger:白判定]]！人狼が逆転",
+      "subline": "裏の計算",
+      "style": "twist",
+      "thoughtReveal": "Kestrelに焦点を絞り市民の疑念を煽る。Dracoと連携し勝利へ導く。",
+      "thoughtSpeaker": "Cygni (人狼 · gemma3:27b)",
       "freezeFrame": true,
-      "clipSrc": "media/h09_clip.mp4",
-      "voiceSrc": "media/h09_voice.wav",
-      "sfxSrc": "media/h09_sfx.wav",
-      "portraitSrc": null
+      "clipSrc": "media/c08_wolf_frame_clip.mp4",
+      "voiceSrc": "media/c08_wolf_frame_voice.wav",
+      "sfxSrc": "audio/sfx/glitch_tick.wav",
+      "sfxVolume": 0.8,
+      "portraitSrc": "",
+      "words": [
+        {
+          "text": "キョオジンワ",
+          "startSec": 0.01,
+          "endSec": 0.5457,
+          "highlight": true
+        },
+        {
+          "text": "シロハンテエ",
+          "startSec": 0.5457,
+          "endSec": 1.2374,
+          "highlight": true
+        },
+        {
+          "text": "ジンロオシグニガ",
+          "startSec": 1.529,
+          "endSec": 2.3812,
+          "highlight": true
+        },
+        {
+          "text": "イッキニ",
+          "startSec": 2.3812,
+          "endSec": 2.7109,
+          "highlight": false
+        },
+        {
+          "text": "ギャクテンナ",
+          "startSec": 2.7109,
+          "endSec": 3.2153,
+          "highlight": false
+        },
+        {
+          "text": "ノダ",
+          "startSec": 3.2153,
+          "endSec": 3.5107,
+          "highlight": false
+        }
+      ]
     },
     {
-      "id": "h10",
-      "startFrame": 1166,
-      "durationInFrames": 162,
-      "preFrames": 2,
-      "speaker": "metan",
-      "roleBadge": "AGL OFFICIAL",
-      "modelTag": "FINAL RESULT",
-      "headline": "WINNER // WEREWOLF",
-      "subline": "AI GAMING LEAGUE OFFICIAL",
-      "style": "finale",
-      "thoughtReveal": null,
-      "thoughtSpeaker": null,
+      "id": "c09_tragic_words",
+      "startFrame": 692,
+      "durationInFrames": 105,
+      "preFrames": 4,
+      "voiceLeadFrames": 0,
+      "voiceDurationFrames": 100,
+      "bgmSilenceBreak": true,
+      "bgmBreakFrames": 4,
+      "layoutMode": "closeup_9_16",
+      "transition": "flash",
+      "phaseBadge": "DAY 2 // 遺言",
+      "topContextTitle": "AGL // AI人狼公式ハイライト",
+      "topContextSub": "狂人の霊媒トラップと真占い師の悲劇",
+      "statusStrip": "7体AI頭脳戦",
+      "speaker": "Kestrel",
+      "roleBadge": "真占い師",
+      "modelTag": "gemma3:27b",
+      "headline": "「[[danger:シグニ]]、分析を続けよ」",
+      "subline": "真占い師 悲劇の遺言",
+      "style": "climax",
+      "thoughtReveal": "",
+      "thoughtSpeaker": "",
       "freezeFrame": false,
-      "clipSrc": "media/h10_clip.mp4",
-      "voiceSrc": "media/h10_voice.wav",
-      "sfxSrc": "media/h10_sfx.wav",
-      "portraitSrc": null
+      "clipSrc": "media/c09_tragic_words_clip.mp4",
+      "voiceSrc": "media/c09_tragic_words_voice.wav",
+      "sfxSrc": "audio/sfx/shield_save.wav",
+      "sfxVolume": 0.78,
+      "portraitSrc": "media/portraits/kestrel.jpg",
+      "words": [
+        {
+          "text": "レエバイオ",
+          "startSec": 0.01,
+          "endSec": 0.5314,
+          "highlight": false
+        },
+        {
+          "text": "ウノミニ",
+          "startSec": 0.5314,
+          "endSec": 0.8831,
+          "highlight": false
+        },
+        {
+          "text": "スルナ",
+          "startSec": 0.8831,
+          "endSec": 1.2793,
+          "highlight": false
+        },
+        {
+          "text": "シグニ",
+          "startSec": 1.5433,
+          "endSec": 1.974,
+          "highlight": true
+        },
+        {
+          "text": "ブンセキオ",
+          "startSec": 2.3548,
+          "endSec": 2.783,
+          "highlight": false
+        },
+        {
+          "text": "ツズケヨ",
+          "startSec": 2.783,
+          "endSec": 3.3081,
+          "highlight": false
+        }
+      ]
+    },
+    {
+      "id": "c10_loop_end",
+      "startFrame": 797,
+      "durationInFrames": 97,
+      "preFrames": 0,
+      "voiceLeadFrames": 2,
+      "voiceDurationFrames": 99,
+      "bgmSilenceBreak": false,
+      "bgmBreakFrames": 0,
+      "layoutMode": "wide_16_9",
+      "transition": "flash",
+      "phaseBadge": "MATCH END // 決着",
+      "topContextTitle": "WINNER // [[danger:人狼陣営]]",
+      "topContextSub": "信じた相手こそ黒幕——こうして悲劇が起きた",
+      "statusStrip": "DAY 2 決着 · 人狼 Cygni & Draco 生存",
+      "speaker": "metan",
+      "roleBadge": "",
+      "modelTag": "",
+      "headline": "[[danger:人狼陣営]]の完全勝利！",
+      "subline": "30B級AI 頭脳戦",
+      "style": "finale",
+      "thoughtReveal": "",
+      "thoughtSpeaker": "",
+      "freezeFrame": false,
+      "clipSrc": "media/c10_loop_end_clip.mp4",
+      "voiceSrc": "media/c10_loop_end_voice.wav",
+      "sfxSrc": "audio/sfx/victory_sting.wav",
+      "sfxVolume": 0.85,
+      "portraitSrc": "",
+      "words": [
+        {
+          "text": "シンジタ",
+          "startSec": 0.01,
+          "endSec": 0.4387,
+          "highlight": true
+        },
+        {
+          "text": "アイテコソ",
+          "startSec": 0.4387,
+          "endSec": 0.8386,
+          "highlight": false
+        },
+        {
+          "text": "クロマク",
+          "startSec": 0.8386,
+          "endSec": 1.2478,
+          "highlight": false
+        },
+        {
+          "text": "ジンロオノ",
+          "startSec": 1.5412,
+          "endSec": 1.9681,
+          "highlight": false
+        },
+        {
+          "text": "カンゼン",
+          "startSec": 1.9681,
+          "endSec": 2.307,
+          "highlight": true
+        },
+        {
+          "text": "ショオリ",
+          "startSec": 2.307,
+          "endSec": 2.6092,
+          "highlight": true
+        },
+        {
+          "text": "コオシテ",
+          "startSec": 2.8513,
+          "endSec": 3.2654,
+          "highlight": false
+        }
+      ]
     }
   ]
 }

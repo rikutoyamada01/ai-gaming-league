@@ -58,7 +58,7 @@ class EventLog:
         telemetry: dict[str, Any] | None = None,
     ) -> MatchEvent:
         event = MatchEvent(
-            seq=len(self.events) + 1,
+            seq=len(self.events),
             timestamp=datetime.now(timezone.utc).isoformat(),
             phase=phase,
             day=day,
@@ -72,12 +72,21 @@ class EventLog:
         return event
 
     def to_dict(self) -> dict[str, Any]:
+        top_players = self.metadata.get("players", [])
+        roles_map = self.metadata.get("roles") or {
+            p["agent_id"]: p["role"] for p in top_players if "agent_id" in p and "role" in p
+        }
         return {
-            "schema_version": "1.0",
+            "schema_version": "2.0",
             "match_id": self.match_id,
             "game": self.game_name,
             "seed": self.seed,
+            "days_played": int(self.metadata.get("days_played", 1)),
+            "winner": self.metadata.get("winner"),
+            "winner_ja": self.metadata.get("winner_ja"),
             "created_at": self.created_at,
+            "players": top_players,
+            "roles": roles_map,
             "metadata": self.metadata,
             "events": [e.to_dict() for e in self.events],
         }

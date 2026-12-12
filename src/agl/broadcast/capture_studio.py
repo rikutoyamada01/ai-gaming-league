@@ -1,8 +1,8 @@
-"""Capture 9:16 (1080x1920) WebGL 3D tabletop studio clips for AGL Shorts.
+﻿"""Capture hybrid Mode A (16:9 1920x1080) and Mode B (9:16 1080x1920) 3D studio clips.
 
-Drives ``http://127.0.0.1:<port>/studio/`` deterministically via ``window.aglStudio``
-with a manual 30fps simulation clock so every clip is silky-smooth 1080x1920 H.264
-with zero dropped frames or WebM compression artifacts.
+Drives ``http://127.0.0.1:<port>/studio/?mode=3d`` deterministically via ``window.aglStudio``
+with a manual 30fps simulation clock so every clip is crisp H.264 yuv420p with dense keyframes
+(-g 15) and zero camera-settle blur on frame 0.
 """
 
 from __future__ import annotations
@@ -22,6 +22,25 @@ import urllib.parse
 import urllib.request
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+LAYOUT_SPECS: dict[str, dict] = {
+    "wide_16_9": {
+        "aspect": "16:9",
+        "viewport": {"width": 960, "height": 540},
+        "device_scale_factor": 2,
+        "width": 1920,
+        "height": 1080,
+        "default_cam": "wide",
+    },
+    "closeup_9_16": {
+        "aspect": "9:16",
+        "viewport": {"width": 540, "height": 960},
+        "device_scale_factor": 2,
+        "width": 1080,
+        "height": 1920,
+        "default_cam": "closeup",
+    },
+}
 
 
 class _QuietHandler(SimpleHTTPRequestHandler):
@@ -54,11 +73,13 @@ def _ensure_http_server(port: int) -> ThreadingHTTPServer | None:
 
 
 def _estimate_duration(cut: dict, min_duration: float, max_duration: float) -> float:
-    if "duration" in cut and cut["duration"]:
+    if cut.get("capture_duration"):
+        return float(cut["capture_duration"])
+    if cut.get("duration"):
         return float(cut["duration"])
     voice_text = str(cut.get("voice_text") or "")
-    # Generous headroom over Japanese TTS (+10-12% rate) so composer trims cleanly without looping
-    est = len(voice_text) / 4.0 + 1.4
+    # Tight headroom over Japanese TTS at 1.15-1.25x speed
+    est = len(voice_text) / 5.2 + 1.1
     return round(max(min_duration, min(max_duration, est)), 2)
 
 
@@ -80,6 +101,20 @@ def _launch_browser(playwright):
     raise RuntimeError("Could not launch Chrome, Edge, or Playwright Chromium.")
 
 
+def _open_studio_page(browser, studio_url: str, spec: dict):
+    context = browser.new_context(
+        viewport=spec["viewport"],
+        device_scale_factor=spec["device_scale_factor"],
+    )
+    page = context.new_page()
+    page.goto(studio_url, wait_until="networkidle", timeout=30000)
+    page.wait_for_function("window.aglStudio && window.aglStudio.ready", timeout=20000)
+    page.evaluate("() => { window.aglStudio.setManualClock(true); }")
+    # Warm up WebGL shaders, textures & 3D character rigs
+    page.evaluate("() => { for (let i = 0; i < 8; i++) window.aglStudio.step(1/30); }")
+    return context, page
+
+
 def _capture_batch(
     batch: list[dict],
     match_rel: str,
@@ -96,134 +131,150 @@ def _capture_batch(
     results: list[dict] = []
 
     match_param = urllib.parse.quote(f"../{match_rel.lstrip('/')}", safe="/.")
-    studio_url = (
-        f"http://127.0.0.1:{port}/studio/"
-        f"?match={match_param}&mode=25d&aspect=9:16&subtitles=off&rec=1&mute=1&secrets=1"
-    )
 
     with sync_playwright() as p:
         browser = _launch_browser(p)
-        context = browser.new_context(
-            viewport={"width": 540, "height": 960},
-            device_scale_factor=2,
-        )
-        page = context.new_page()
-        page.goto(studio_url, wait_until="networkidle", timeout=30000)
-        page.wait_for_function("window.aglStudio && window.aglStudio.ready", timeout=20000)
-        page.evaluate("() => { window.aglStudio.setManualClock(true); }")
-        # Warm up WebGL shaders & textures
-        page.evaluate("() => { for (let i = 0; i < 6; i++) window.aglStudio.step(1/30); }")
+        # Lazily create at most two contexts per worker (one for 16:9, one for 9:16)
+        pages: dict[str, tuple] = {}
+        try:
+            for item in batch:
+                cut = item["cut"]
+                cut_id = cut["id"]
+                clip_filename = item["clip_filename"]
+                layout_mode = str(cut.get("layout_mode", "wide_16_9"))
+                if layout_mode not in LAYOUT_SPECS:
+                    layout_mode = "wide_16_9"
+                spec = LAYOUT_SPECS[layout_mode]
 
-        for item in batch:
-            cut = item["cut"]
-            repeat_prev = item["repeat_prev"]
-            cut_id = cut["id"]
-            event_index = int(cut["event_index"])
-            freeze_frame = bool(cut.get("freeze_frame", False))
-            duration = _estimate_duration(cut, min_duration, max_duration)
-            total_frames = max(1, int(round(duration * fps)))
-            out_path = output_dir / f"{cut_id}.mp4"
-
-            t0 = time.perf_counter()
-            if freeze_frame:
-                page.evaluate(
-                    """(idx) => {
-                        window.aglStudio.hideCutIn();
-                        window.aglStudio.jumpTo(idx, { triggerEffects: false });
-                        for (let i = 0; i < 28; i++) window.aglStudio.step(1 / 30);
-                    }""",
-                    event_index,
-                )
-                step_dt = 0.006  # Dramatic slow-motion bullet-time hold
-                hide_cutin_frame = -1
-            elif repeat_prev:
-                page.evaluate(
-                    """(idx) => {
-                        window.aglStudio.hideCutIn();
-                        window.aglStudio.jumpTo(idx, { triggerEffects: false });
-                        for (let i = 0; i < 36; i++) window.aglStudio.step(1 / 30);
-                    }""",
-                    event_index,
-                )
-                step_dt = 1.0 / fps
-                hide_cutin_frame = -1
-            else:
-                # Start from slightly zoomed/neighbor camera state so sweep-in feels dynamic
-                page.evaluate(
-                    """(idx) => {
-                        window.aglStudio.hideCutIn();
-                        window.aglStudio.jumpTo(idx, { triggerEffects: true });
-                    }""",
-                    event_index,
-                )
-                step_dt = 1.0 / fps
-                hide_cutin_frame = int(round(fps * 1.15))
-
-            ffmpeg_cmd = [
-                "ffmpeg",
-                "-y",
-                "-loglevel",
-                "error",
-                "-f",
-                "image2pipe",
-                "-vcodec",
-                "mjpeg",
-                "-r",
-                str(fps),
-                "-i",
-                "-",
-                "-c:v",
-                "libx264",
-                "-pix_fmt",
-                "yuv420p",
-                "-crf",
-                "18",
-                "-preset",
-                "fast",
-                "-movflags",
-                "+faststart",
-                str(out_path),
-            ]
-            proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-            assert proc.stdin is not None
-            try:
-                for frame_idx in range(total_frames):
-                    if frame_idx == hide_cutin_frame:
-                        page.evaluate("() => window.aglStudio.hideCutIn()")
-                    page.evaluate("(dt) => window.aglStudio.step(dt)", step_dt)
-                    jpg = page.screenshot(type="jpeg", quality=92)
-                    proc.stdin.write(jpg)
-                proc.stdin.close()
-                stderr_bytes = proc.stderr.read() if proc.stderr else b""
-                ret = proc.wait()
-                if ret != 0:
-                    raise RuntimeError(
-                        f"ffmpeg failed for {cut_id} (code {ret}): {stderr_bytes.decode('utf-8', 'replace')}"
+                if layout_mode not in pages:
+                    studio_url = (
+                        f"http://127.0.0.1:{port}/studio/"
+                        f"?match={match_param}&mode=3d&aspect={spec['aspect']}"
+                        f"&hud=off&subtitles=off&rec=1&mute=1&secrets=1"
                     )
-            finally:
-                if proc.poll() is None:
-                    proc.kill()
+                    pages[layout_mode] = _open_studio_page(browser, studio_url, spec)
 
-            elapsed = time.perf_counter() - t0
-            results.append(
-                {
-                    "id": cut_id,
-                    "event_index": event_index,
-                    "duration": duration,
-                    "frames": total_frames,
-                    "freeze_frame": freeze_frame,
-                    "path": str(out_path),
-                    "capture_sec": round(elapsed, 2),
-                }
-            )
-            print(
-                f"[capture] {cut_id} (event={event_index}, {'freeze' if freeze_frame else 'live'}) "
-                f"-> {total_frames}f ({duration:.2f}s) in {elapsed:.1f}s",
-                flush=True,
-            )
+                _, page = pages[layout_mode]
 
-        context.close()
-        browser.close()
+                event_index = int(cut["event_index"])
+                freeze_frame = bool(cut.get("freeze_frame", False))
+                cam_preset = str(cut.get("camera_preset") or spec["default_cam"])
+                cam_actor = cut.get("camera_actor") or None
+                cam_target = cut.get("camera_target") or None
+                duration = _estimate_duration(cut, min_duration, max_duration)
+                total_frames = max(1, int(round(duration * fps)))
+                out_path = output_dir / clip_filename
+
+                t0 = time.perf_counter()
+                trigger_fx = not freeze_frame and not bool(cut.get("suppress_effects", False))
+
+                page.evaluate(
+                    """({ idx, preset, actorId, targetId, triggerFx, isFreeze }) => {
+                        if (window.aglStudio.hideCutIn) window.aglStudio.hideCutIn();
+                        window.aglStudio.jumpTo(idx, { triggerEffects: triggerFx, snap: true });
+                        if (window.aglStudio.setCameraPreset && preset) {
+                            window.aglStudio.setCameraPreset(preset, actorId || null, targetId || null, { snap: true });
+                        }
+                        if (window.aglStudio.snapCamera) {
+                            window.aglStudio.snapCamera(true);
+                        }
+                        // Deterministic pre-roll so gaze tracking, expressions, and particles settle before frame 0
+                        const preSteps = window.aglStudio.snapCamera ? 12 : 48;
+                        for (let i = 0; i < preSteps; i++) {
+                            window.aglStudio.step(1 / 30);
+                        }
+                        if (isFreeze && window.aglStudio.hideCutIn) {
+                            window.aglStudio.hideCutIn();
+                        }
+                    }""",
+                    {
+                        "idx": event_index,
+                        "preset": cam_preset,
+                        "actorId": cam_actor,
+                        "targetId": cam_target,
+                        "triggerFx": trigger_fx,
+                        "isFreeze": freeze_frame,
+                    },
+                )
+
+                step_dt = 0.008 if freeze_frame else (1.0 / fps)
+                hide_cutin_frame = -1 if freeze_frame else int(round(fps * 1.1))
+
+                ffmpeg_cmd = [
+                    "ffmpeg",
+                    "-y",
+                    "-loglevel",
+                    "error",
+                    "-f",
+                    "image2pipe",
+                    "-vcodec",
+                    "mjpeg",
+                    "-r",
+                    str(fps),
+                    "-i",
+                    "-",
+                    "-c:v",
+                    "libx264",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-r",
+                    str(fps),
+                    "-g",
+                    "15",
+                    "-crf",
+                    "17",
+                    "-preset",
+                    "fast",
+                    "-movflags",
+                    "+faststart",
+                    str(out_path),
+                ]
+                proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+                assert proc.stdin is not None
+                try:
+                    for frame_idx in range(total_frames):
+                        if frame_idx == hide_cutin_frame:
+                            page.evaluate("() => { if (window.aglStudio.hideCutIn) window.aglStudio.hideCutIn(); }")
+                        page.evaluate("(dt) => window.aglStudio.step(dt)", step_dt)
+                        jpg = page.screenshot(type="jpeg", quality=93)
+                        proc.stdin.write(jpg)
+                    proc.stdin.close()
+                    stderr_bytes = proc.stderr.read() if proc.stderr else b""
+                    ret = proc.wait()
+                    if ret != 0:
+                        raise RuntimeError(
+                            f"ffmpeg failed for {cut_id} (code {ret}): {stderr_bytes.decode('utf-8', 'replace')}"
+                        )
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+
+                elapsed = time.perf_counter() - t0
+                results.append(
+                    {
+                        "id": cut_id,
+                        "clip_filename": clip_filename,
+                        "layout_mode": layout_mode,
+                        "expected_width": spec["width"],
+                        "expected_height": spec["height"],
+                        "camera_preset": cam_preset,
+                        "event_index": event_index,
+                        "duration": duration,
+                        "frames": total_frames,
+                        "freeze_frame": freeze_frame,
+                        "path": str(out_path),
+                        "capture_sec": round(elapsed, 2),
+                    }
+                )
+                print(
+                    f"[capture] {clip_filename} ({layout_mode}, cam={cam_preset}, ev={event_index}, "
+                    f"{'freeze' if freeze_frame else 'live'}) -> {total_frames}f ({duration:.2f}s) in {elapsed:.1f}s",
+                    flush=True,
+                )
+        finally:
+            for ctx, _ in pages.values():
+                ctx.close()
+            browser.close()
 
     return results
 
@@ -258,39 +309,40 @@ def _probe_clip(path: Path) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Capture 9:16 AGL 3D studio clips.")
+    parser = argparse.ArgumentParser(description="Capture hybrid 16:9 + 9:16 AGL 3D studio clips.")
     parser.add_argument(
         "--storyboard",
-        default=str(REPO_ROOT / "matches" / "s3030_shorts_storyboard.json"),
+        default=str(REPO_ROOT / "matches" / "v2_official_highlight.json"),
         help="Path to shorts storyboard JSON",
     )
     parser.add_argument(
         "--output-dir",
-        default=str(REPO_ROOT / "matches" / "clips_s3030"),
+        default=str(REPO_ROOT / "matches" / "clips_v2"),
         help="Output directory for MP4 clips",
     )
     parser.add_argument("--port", type=int, default=8765, help="Local studio HTTP port")
     parser.add_argument("--fps", type=int, default=30, help="Target video FPS")
     parser.add_argument("--workers", type=int, default=3, help="Parallel Playwright worker count")
-    parser.add_argument("--min-duration", type=float, default=4.5, help="Min clip duration (sec)")
-    parser.add_argument("--max-duration", type=float, default=9.5, help="Max clip duration (sec)")
+    parser.add_argument("--min-duration", type=float, default=2.6, help="Min clip duration (sec)")
+    parser.add_argument("--max-duration", type=float, default=4.5, help="Max clip duration (sec)")
     parser.add_argument("--only", nargs="*", help="Optional list of cut IDs to capture")
     args = parser.parse_args()
 
     storyboard_path = Path(args.storyboard)
-    storyboard = json.loads(storyboard_path.read_text(encoding="utf-8"))
-    match_rel = storyboard.get("match_json", "matches/agl_werewolf_s3030.json")
+    storyboard = json.loads(storyboard_path.read_text(encoding="utf-8-sig"))
+    match_rel = storyboard.get("match_json", "matches/agl_werewolf_v2.json")
     cuts = storyboard["cuts"]
 
     work_items = []
-    prev_ev = None
+    seen_files: set[str] = set()
     for cut in cuts:
-        ev_idx = int(cut["event_index"])
-        repeat_prev = prev_ev is not None and ev_idx == prev_ev
-        prev_ev = ev_idx
         if args.only and cut["id"] not in args.only:
             continue
-        work_items.append({"cut": cut, "repeat_prev": repeat_prev})
+        clip_name = Path(cut["clip"]).name if cut.get("clip") else f"{cut['id']}.mp4"
+        if clip_name in seen_files:
+            continue
+        seen_files.add(clip_name)
+        work_items.append({"cut": cut, "clip_filename": clip_name})
 
     if not work_items:
         print("No cuts to capture.", file=sys.stderr)
@@ -339,17 +391,23 @@ def main() -> None:
         if server is not None:
             server.shutdown()
 
-    # Verify all generated clips via ffprobe
     all_results.sort(key=lambda r: r["id"])
     print("\n=== Clip Verification ===")
     for r in all_results:
         p = Path(r["path"])
         info = _probe_clip(p)
-        if info["width"] != 1080 or info["height"] != 1920 or info["bytes"] < 10_000:
-            raise RuntimeError(f"Invalid clip {p}: {info}")
+        if (
+            info["width"] != r["expected_width"]
+            or info["height"] != r["expected_height"]
+            or info["bytes"] < 10_000
+        ):
+            raise RuntimeError(
+                f"Invalid clip {p}: got {info}, expected {r['expected_width']}x{r['expected_height']}"
+            )
         print(
-            f"  OK {r['id']}.mp4 | {info['width']}x{info['height']} {info['codec']} "
-            f"{info['fps']}fps | {info['duration']:.2f}s | {info['bytes']//1024} KB"
+            f"  OK {r['clip_filename']} ({r['layout_mode']}, cam={r['camera_preset']}) | "
+            f"{info['width']}x{info['height']} {info['codec']} {info['fps']}fps | "
+            f"{info['duration']:.2f}s | {info['bytes']//1024} KB"
         )
     print(f"Done: {len(all_results)} clips captured in {time.perf_counter() - t_start:.1f}s.")
 
