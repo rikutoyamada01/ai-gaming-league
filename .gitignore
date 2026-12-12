@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# Environment & Secrets
+.env
+.env.*
+
+# Generated match outputs
+matches/*.json
+matches/*.html
+matches/**/*.mp4
+matches/**/*.wav
+matches/**/*.mp3
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

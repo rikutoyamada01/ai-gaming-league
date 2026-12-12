@@ -1,0 +1,35 @@
+name: Run AGL Match
+
+on:
+  workflow_dispatch:
+    inputs:
+      game:
+        description: "Game type to run (e.g., short_werewolf)"
+        required: true
+        default: "short_werewolf"
+  # Enable scheduled automatic matches once the engine is ready:
+  # schedule:
+  #   - cron: "0 12 * * *" # 21:00 JST daily
+
+jobs:
+  run-match:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package
+        run: pip install -e .
+
+      - name: Run match (placeholder)
+        env:
+          # Configure API keys in GitHub Repository Secrets
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m agl --game "${{ github.event.inputs.game || 'short_werewolf' }}"
