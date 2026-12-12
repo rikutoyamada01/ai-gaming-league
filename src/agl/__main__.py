@@ -41,7 +41,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="AI Gaming League (AGL) Match Runner")
     parser.add_argument("--game", default="short_werewolf", choices=["short_werewolf"])
     parser.add_argument("--mode", default="mock", choices=["mock", "live"])
-    parser.add_argument("--provider", default="gemini", choices=["gemini", "openai", "ollama"])
+    parser.add_argument("--provider", default="gemini", choices=["gemini", "openai", "vllm", "openai_compat", "ollama"])
     parser.add_argument("--model", default="gemini-2.5-flash", help="LLM model name for live mode")
     parser.add_argument("--base-url", default=None, help="Optional custom endpoint URL (e.g. Ollama)")
     parser.add_argument("--think", action="store_true", help="Enable native thinking mode (e.g. Ollama qwen3 on GPU)")

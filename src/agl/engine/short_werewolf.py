@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import random
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
@@ -226,9 +227,10 @@ class ShortWerewolfGame(BaseGame):
                         telemetry=resp.telemetry,
                     )
 
-            # --- DAY VOTE (simultaneous) ---
+            # --- DAY VOTE (simultaneous — executed in parallel for batching engines like vLLM) ---
             votes: dict[str, str] = {}
-            for pid in alive_ids:
+
+            def _cast_vote(pid: str) -> tuple[str, Any, list[str]]:
                 other_alive = [oid for oid in alive_ids if oid != pid]
                 tool = ToolSpec(
                     name="vote",
@@ -260,7 +262,12 @@ class ShortWerewolfGame(BaseGame):
                     seer_reports=seer_reports,
                     wolf_chats=wolf_chats,
                 )
-                resp = agent_map[pid].act(obs, [tool])
+                return pid, agent_map[pid].act(obs, [tool]), other_alive
+
+            with ThreadPoolExecutor(max_workers=len(alive_ids)) as pool:
+                vote_results = list(pool.map(_cast_vote, alive_ids))
+
+            for pid, resp, other_alive in vote_results:
                 target = resp.action_args.get("target_id")
                 if target not in other_alive:
                     target = rng.choice(other_alive)

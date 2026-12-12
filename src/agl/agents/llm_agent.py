@@ -62,7 +62,7 @@ class LLMAgent(BaseAgent):
 
         if self.provider == "gemini":
             args, thought, usage = self._call_gemini(system_prompt, user_prompt, tool.name, tool.description, enriched_params)
-        elif self.provider == "openai":
+        elif self.provider in ("openai", "openai_compat", "vllm"):
             args, thought, usage = self._call_openai(system_prompt, user_prompt, tool.name, tool.description, enriched_params)
         elif self.provider == "ollama":
             args, thought, usage = self._call_ollama(system_prompt, user_prompt, tool.name, tool.description, enriched_params)
@@ -152,11 +152,17 @@ class LLMAgent(BaseAgent):
         tool_desc: str,
         params_schema: dict[str, Any],
     ) -> tuple[dict[str, Any], str, dict[str, Any]]:
-        api_key = os.environ.get("OPENAI_API_KEY")
-        if not api_key:
-            raise RuntimeError("OPENAI_API_KEY is not set.")
+        if self.provider == "openai":
+            api_key = os.environ.get("OPENAI_API_KEY")
+            if not api_key:
+                raise RuntimeError("OPENAI_API_KEY is not set.")
+            url = (self.base_url or "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
+        else:
+            # vLLM / SGLang / llama-server / Groq / OpenRouter compatible endpoint
+            api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("VLLM_API_KEY") or "EMPTY"
+            base = (self.base_url or os.environ.get("VLLM_BASE_URL") or "http://127.0.0.1:8000/v1").rstrip("/")
+            url = f"{base}/chat/completions"
 
-        url = "https://api.openai.com/v1/chat/completions"
         payload = {
             "model": self.profile.model,
             "messages": [
@@ -175,14 +181,10 @@ class LLMAgent(BaseAgent):
             ],
             "tool_choice": {"type": "function", "function": {"name": tool_name}},
         }
-        data = self._http_post(
-            url,
-            payload,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-        )
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        data = self._http_post(url, payload, headers=headers)
         msg = data["choices"][0]["message"]
         tool_calls = msg.get("tool_calls", [])
         args = json.loads(tool_calls[0]["function"]["arguments"]) if tool_calls else {}
