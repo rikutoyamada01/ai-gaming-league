@@ -399,20 +399,136 @@ document.getElementById("fileInput").onchange = async (e) => {
   if (f) loadMatch(JSON.parse(await f.text()));
 };
 
-async function init() {
+function setAvatarMode(mode) {
+  const normalized = mode === "3d" || mode === "3D" ? "3D" : "2.5D";
+  avatarMode = normalized;
+  const btn = document.getElementById("avatarModeBtn");
+  if (btn) btn.textContent = avatarMode === "2.5D" ? "アバター: 2.5D" : "3Dフィギュア";
+  if (matchData) {
+    buildAvatars();
+    applyCursor(false);
+  }
+}
+
+function setSubtitleMode(mode) {
+  if (!["all", "public", "off"].includes(mode)) return;
+  subtitleMode = mode;
+  const btn = document.getElementById("subtitleModeBtn");
+  const found = SUBTITLE_MODES.find((m) => m.key === subtitleMode);
+  if (btn && found) {
+    btn.textContent = found.label;
+    btn.classList.toggle("active-mode", subtitleMode === "off");
+  }
+  if (matchData) applyCursor(false);
+}
+
+function setSecretsMode(val) {
+  showSecrets = Boolean(val);
+  const btn = document.getElementById("secretBtn");
+  if (btn) btn.textContent = `役職・本音: ${showSecrets ? "ON" : "OFF"}`;
+  for (const av of avatarList) av.setShowRole(showSecrets);
+  if (matchData) applyCursor(false);
+}
+
+function setAspectMode(mode) {
+  if (!["16:9", "9:16"].includes(mode)) return;
+  aspectMode = mode;
+  viewport.className = aspectMode === "9:16" ? "viewport shorts" : "viewport";
+  const btn = document.getElementById("aspectBtn");
+  if (btn) btn.textContent = `画面比: ${aspectMode}`;
   handleResize();
-  for (const candidate of ["../matches/agl_werewolf_s3030.json", "../matches/agl_werewolf_s2027.json"]) {
+  if (matchData) applyCursor(false);
+}
+
+function setRecMode(enabled) {
+  document.body.classList.toggle("rec-mode", Boolean(enabled));
+  handleResize();
+}
+
+function setMutedMode(muted) {
+  sfx.muted = Boolean(muted);
+  const btn = document.getElementById("sfxBtn");
+  if (btn) btn.textContent = `効果音: ${sfx.muted ? "OFF" : "ON"}`;
+}
+
+let manualClock = false;
+let manualElapsed = 0;
+
+window.aglStudio = {
+  get ready() { return Boolean(matchData); },
+  get eventCount() { return matchData ? matchData.events.length : 0; },
+  get cursor() { return cursor; },
+  jumpTo(idx, opts = {}) {
+    if (!matchData) return false;
+    cursor = Math.max(0, Math.min(matchData.events.length - 1, Number(idx) || 0));
+    const triggerEffects = opts.triggerEffects !== undefined ? Boolean(opts.triggerEffects) : true;
+    applyCursor(triggerEffects);
+    return true;
+  },
+  setSecrets: setSecretsMode,
+  setSubtitles: setSubtitleMode,
+  setAspect: setAspectMode,
+  setAvatarMode,
+  setRecMode,
+  setMuted: setMutedMode,
+  setManualClock(enabled) {
+    manualClock = Boolean(enabled);
+  },
+  step(dt = 1 / 30) {
+    const clampedDt = Math.min(Math.max(Number(dt) || 1 / 30, 0.0001), 0.05);
+    manualElapsed += clampedDt;
+    for (const av of avatarList) av.update(manualElapsed, clampedDt, studio.camera);
+    studio.update(clampedDt);
+    return manualElapsed;
+  },
+  hideCutIn() {
+    clearTimeout(cutinTimeout);
+    const wrap = document.getElementById("cutinWrap");
+    if (wrap) wrap.classList.remove("show");
+  },
+};
+
+async function init() {
+  const params = new URLSearchParams(window.location.search);
+  const qMode = params.get("mode");
+  if (qMode) setAvatarMode(qMode);
+  const qSub = params.get("subtitles");
+  if (qSub) setSubtitleMode(qSub);
+  const qSecrets = params.get("secrets");
+  if (qSecrets !== null) setSecretsMode(!["0", "false", "off"].includes(qSecrets.toLowerCase()));
+  const qRec = params.get("rec");
+  if (qRec !== null && ["1", "true", "on"].includes(qRec.toLowerCase())) setRecMode(true);
+  const qAspect = params.get("aspect");
+  if (qAspect) setAspectMode(qAspect);
+  const qMute = params.get("mute");
+  if (qMute !== null && ["1", "true", "on"].includes(qMute.toLowerCase())) setMutedMode(true);
+
+  handleResize();
+  const candidates = ["../matches/agl_werewolf_s3030.json", "../matches/agl_werewolf_s2027.json"];
+  const qMatch = params.get("match");
+  if (qMatch) candidates.unshift(qMatch);
+  for (const candidate of candidates) {
     try {
       const res = await fetch(candidate);
       if (res.ok) { loadMatch(await res.json()); break; }
     } catch (_) {}
   }
 
+  const qEvent = params.get("event");
+  if (qEvent !== null && matchData) {
+    const idx = Number(qEvent);
+    if (!Number.isNaN(idx)) {
+      window.aglStudio.jumpTo(idx, { triggerEffects: true });
+    }
+  }
+
   const clock = new THREE.Clock();
   function loop() {
     requestAnimationFrame(loop);
+    if (manualClock) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
+    manualElapsed = t;
     for (const av of avatarList) av.update(t, dt, studio.camera);
     studio.update(dt);
   }
