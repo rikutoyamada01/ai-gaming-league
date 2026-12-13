@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 214 64" fill="none" role="img" aria-label="AGL">
+  <!-- A: Bold geometric sans with omitted crossbar -->
+  <path
+    d="M2 60L28 4H41L67 60H53.5L34.5 18.5L15.5 60H2Z"
+    fill="#111318"
+  />
+  <!-- G: Geometric sans with chamfered left corners and sharp diagonal terminal cuts -->
+  <path
+    d="M84 4H139L133.5 16H88V48H127V39H104L109 28H140V60H84L76 52V12L84 4Z"
+    fill="#111318"
+  />
+  <!-- L: Clean geometric stem with matching diagonal terminal cut -->
+  <path
+    d="M153 4H166V48H212L206.5 60H153V4Z"
+    fill="#111318"
+  />
+</svg>

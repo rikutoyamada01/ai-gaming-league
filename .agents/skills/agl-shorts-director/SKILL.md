@@ -35,7 +35,8 @@ Execute in strict sequence. Do not skip Step 6.
    - Do **not** hardcode `+0.14s` tail padding on every cut. Default tail padding is `0.00–0.04s`; use `-2 frames` (`-0.067s`) L/J-cut audio overlap on rapid back-and-forth exchanges, and `0.15s` (`4–5 frames`) deliberate pre-silence only before a twist or drop.
    - Keep all caption/UI elements inside the `x=540` centered axis (`maxWidth: 780px`, spanning `x=150..930`) and strictly above `y=1440` (`bottom >= 480`).
    - Render `subline` / context badge cleanly if defined in JSON; remove dead unused fields.
-   - Use `@remotion/transitions` (`TransitionSeries`) or `3–5f` flash/whip-pan/zoom-punch cuts on beat boundaries, plus dynamic BGM ducking (`-18 dB` idle -> `-26 dB` under speech, `0.15s` BGM mute before major drops).
+   - Use `@remotion/transitions` (`TransitionSeries`) or `3–5f` slide/wipe/zoom-punch cuts on beat boundaries (never pure-white flashbangs on light mode), plus dynamic BGM ducking (`-18 dB` idle -> `-26 dB` under speech, `0.15s` BGM mute before major drops).
+   - Follow the **Light-Mode Editorial Broadcast System** (60-30-10 palette, custom monochrome `AGL` SVG wordmark, zero `//` or cheesy English labels, sharp `4px` tags, and `#14161D` YouTube bottom UI safe zone).
 
 5. **Master Audio via `ffmpeg`**
    - Normalize final mix to **`-14.0 LUFS` (`±0.5 LU`)**, **`True Peak <= -1.0 dBTP`**, `LRA 4.0–6.5 LU` using `ffmpeg -af loudnorm`.
@@ -52,10 +53,11 @@ Execute in strict sequence. Do not skip Step 6.
 | Hook Window | First visual impact, SFX hit, and spoken hook start at `0.00s` (`f=0..45`) |
 | Consecutive Freeze Cap | Max `2.2s` (`66f`); never freeze two consecutive cuts on the same frame |
 | Resolution & FPS | `1080x1920` (9:16), `30fps` (or `60fps`) CFR `yuv420p` |
-| Safe Zone (Top) | `y = 0..150` UI-clear; `y = 84..186` monochrome `AGL` header (`24–28px`) |
-| Safe Zone (Bottom) | `y = 1450..1920` (24.5%) completely empty black/clear margin |
-| Caption Horizontal Axis | Centered at `x = 540`, `maxWidth <= 780px` (`x = 150..930` clears both rails by `150px`) |
-| Caption Typography | `<= 10` JP chars/line, max `2` lines, BudouX bunsetsu breaks, `>= 1` keyword accent color |
+| Safe Zone (Top) | `y = 0..174` solid off-white (`#F5F6F8`) editorial brand header; custom monochrome `AGL` SVG wordmark (`height: 44–52px`) + 1px hairline + Japanese program title + `4px`-radius phase tag |
+| Safe Zone (Bottom) | `y = 1445..1920` (24.5%) completely empty calm dark charcoal (`#14161D`) margin so YouTube Shorts white overlay UI stays 100% legible |
+| Light-Mode Palette (60-30-10) | Base 60%: `#F5F6F8` canvas / `#FFFFFF` cards (`1px solid rgba(17,19,24,0.10)`); Text 30%: `#111318` deep charcoal / `#5A6270` muted slate; Accent 10%: strictly 2 accents — Crimson `#D92D3E` (werewolf/execution/danger) and Royal Cobalt `#1D5BFF` (seer/insight/emphasis) |
+| Caption Horizontal Axis | Centered at `x = 540`, `maxWidth <= 780px` (`x = 150..930` clears both rails by `150px`); Mode B uses floating off-white cards (`rgba(245,246,248,0.96)`, `borderRadius: 8`, `boxShadow: 0 8px 24px rgba(17,19,24,0.14)`) |
+| Caption Typography | `<= 10` JP chars/line, max `2` lines, BudouX bunsetsu breaks, unstroked `#111318` ink with `>= 1` keyword accent color (`#D92D3E` or `#1D5BFF`) |
 | Audio Loudness | `-14.0 LUFS` (`-14.5` to `-13.5`), True Peak `<= -1.0 dBTP`, BGM ducked `-8 dB` under voice |
 
 ## Absolute Prohibitions ("AI Slop" Anti-Patterns)
@@ -70,6 +72,10 @@ Never ship any Shorts build containing these defects:
 - **Procedural Sine-Wave Audio**: Python `math.sin()` BGM/SFX (`make_esports_bgm` / `make_sfx_wav`), flat BGM without ducking, or `-19 LUFS` quiet mixes.
 - **Monotone Default TTS + Fixed Tail Gaps**: Using only VOICEVOX `"ノーマル"` with zero `intonationScale` tuning and hardcoded `+0.14s` post-cut silence.
 - **Same-Clip Stagnation**: Playing 3 consecutive cuts (or `> 4s` frozen) on the exact same camera clip (`cut_05.mp4` repeated across `h03/h04/h05`).
+- **AI Template Symbols & Cheesy English Stamps**: Any `//` delimiter (`AGL // ...`, `DAY 2 // 処刑`, `// Speaker`) or literal English stamps (`WINNER`, `MATCH END`). Use natural Japanese editorial copy (`人狼陣営の勝利`, `決着`, `2日目 処刑`) and separate elements with whitespace, font weight, or `1px` hairlines.
+- **Neon / Purple-Pink Slop & Pill Spam**: Purple-to-pink gradients or purple neon frames on thought-reveal cards (use off-white card + `4px` crimson left vertical bar), colored neon `box-shadow`/`text-shadow`, heavy dark drop-shadows on light backgrounds, `borderRadius: 999` pill badges (use `4px` rectangular tags or borderless typography), 10+ rainbow speaker accent colors (restrict to charcoal/slate for commentators and faction crimson/cobalt for players), and pure-white screen flashbangs (`flashAlpha`).
+- **White Bottom Safe Zone**: Leaving `y >= 1450` white/bright, which makes YouTube Shorts' white overlay UI unreadable. Always anchor `y >= 1445` in calm dark charcoal `#14161D`.
+- **Motif-Cluttered Logo**: Adding wolves, shields, crowns, gradients, or glows to the `AGL` wordmark. Keep `video-editor/public/brand/agl-logo.svg` strictly monochrome geometric typography (`#111318` on light, `#F5F6F8` on dark).
 
 ## Quality Gate Checklist
 
@@ -100,7 +106,9 @@ npx remotion still src/index.ts AGLShorts ../scratch/gate_climax.png --frame=<cl
 npx remotion still src/index.ts AGLShorts ../scratch/gate_end.png --frame=<totalFrames-5>
 ```
 Pass criteria on all 4 PNGs:
-- [ ] Top bar (`y=0..200`) has ZERO ghost studio HUD text bleeding through.
-- [ ] Subject faces, eyes, and table vote tokens are 100% unobstructed by captions or pills.
+- [ ] Zero `//`, `WINNER`, or `MATCH END` strings anywhere on screen.
+- [ ] Motif-free custom geometric `AGL` wordmark (`44–52px` tall) is crisply rendered in the top `#F5F6F8` brand header (`y = 0..174`) with zero ghost studio HUD bleeding through.
+- [ ] Light-mode editorial palette (`#F5F6F8` / `#111318` / `#5A6270` + `#D92D3E` & `#1D5BFF`) is clean and broadcast-ready, with zero purple gradients, neon glows, or `borderRadius: 999` pills.
+- [ ] Subject faces, eyes, and table vote tokens are 100% unobstructed by captions or cards.
 - [ ] Top void above subject is `<= 20%` of the frame; bottom nameplate is never clipped.
-- [ ] Caption block is visually centered on `x=540`, `<= 2` lines, with highlighted keyword color and clean `y >= 1450` bottom blackout margin.
+- [ ] Caption block is visually centered on `x=540`, `<= 2` lines, with highlighted keyword color and calm dark charcoal (`#14161D`) bottom margin at `y >= 1445` for YouTube UI legibility.

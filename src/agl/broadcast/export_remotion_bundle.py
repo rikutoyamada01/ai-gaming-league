@@ -46,7 +46,7 @@ def export_bundle(storyboard_path: Path, remotion_dir: Path) -> Path:
     speakers = resolve_voicevox_speakers()
     print(f"[Remotion Bundle] VOICEVOX speakers resolved ({len(speakers)} roles)")
 
-    default_top_title = str(sb.get("top_context_title") or sb.get("title") or "AGL // AI人狼公式ハイライト")
+    default_top_title = str(sb.get("top_context_title") or sb.get("title") or "AI人狼 公式ハイライト")
     default_top_sub = str(sb.get("top_context_sub") or sb.get("subtitle") or "")
     default_status_strip = str(sb.get("status_strip") or "7体AI頭脳戦")
 
@@ -140,7 +140,7 @@ def export_bundle(storyboard_path: Path, remotion_dir: Path) -> Path:
             "bgmBreakFrames": bgm_break_frames,
             "layoutMode": layout_mode,
             "transition": str(cut.get("transition", "cut")),
-            "phaseBadge": str(cut.get("phase_badge", "DAY 1 // 議論")),
+            "phaseBadge": str(cut.get("phase_badge", "1日目 議論")),
             "topContextTitle": str(cut.get("top_context_title", default_top_title)),
             "topContextSub": str(cut.get("top_context_sub", default_top_sub)),
             "statusStrip": str(cut.get("status_strip", default_status_strip)),
@@ -178,7 +178,7 @@ def export_bundle(storyboard_path: Path, remotion_dir: Path) -> Path:
         "height": 1920,
         "bpm": float(sb.get("bpm", 128.0)),
         "totalFrames": cursor_frame,
-        "title": str(sb.get("title", "AGL // AI人狼公式ハイライト")),
+        "title": str(sb.get("title", "AI人狼 公式ハイライト")),
         "seriesTag": str(sb.get("series_tag", "7体AI頭脳戦")),
         "bgmSrc": bgm_rel,
         "cuts": timeline_cuts,

@@ -1,4 +1,4 @@
-"""Layer 3: Broadcast static HTML replay generator for AGL match logs."""
+"""Layer 3: Broadcast static HTML replay generator for AGL match logs (AGL Precision Chamfer Broadcast)."""
 
 from __future__ import annotations
 
@@ -12,29 +12,25 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AGL Replay — __MATCH_ID__</title>
+<title>AGL 公式リプレイ — __MATCH_ID__</title>
 <style>
   :root {
-    --bg: #0b0e14;
-    --panel: #121722;
-    --panel-2: #181f2e;
-    --border: #252f44;
-    --text: #e6edf7;
-    --muted: #8b9bb4;
-    --accent: #38bdf8;
-    --thought-bg: #1c152b;
-    --thought-border: #7c3aed;
-    --thought-text: #ddd6fe;
-    --wolf: #ef4444;
-    --seer: #38bdf8;
-    --villager: #22c55e;
-    --dead: #475569;
+    --agl-canvas: #F5F6F8;
+    --agl-surface: #FFFFFF;
+    --agl-surface-subtle: #EBEEF3;
+    --agl-border: rgba(17, 19, 24, 0.12);
+    --agl-hairline: rgba(17, 19, 24, 0.22);
+    --agl-ink: #111318;
+    --agl-ink-muted: #5A6270;
+    --agl-crimson: #D92D3E;
+    --agl-cobalt: #1D5BFF;
+    --agl-stage-dark: #14161D;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: "Inter", "Noto Sans JP", system-ui, -apple-system, sans-serif;
-    background: var(--bg);
-    color: var(--text);
+    font-family: "Noto Sans JP", "Inter", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+    background: var(--agl-canvas);
+    color: var(--agl-ink);
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -43,174 +39,273 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 24px;
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    background: var(--agl-surface);
+    border-bottom: 1px solid var(--agl-border);
+    gap: 14px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 20;
   }
   .brand {
     display: flex;
     align-items: center;
     gap: 12px;
     font-weight: 800;
-    letter-spacing: 0.08em;
-    font-size: 15px;
+    font-size: 14px;
+    color: var(--agl-ink);
   }
-  .brand .tag {
-    background: var(--accent);
-    color: #06101a;
-    padding: 3px 8px;
-    border-radius: 4px;
-    font-size: 12px;
+  .brand-mark {
+    display: block;
+    height: 24px;
+    width: auto;
+    flex-shrink: 0;
+  }
+  .brand-divider {
+    width: 1px;
+    height: 20px;
+    background: var(--agl-hairline);
+  }
+  .brand-sub {
+    color: var(--agl-ink-muted);
+    font-weight: 700;
   }
   .controls {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
+    flex-wrap: wrap;
   }
   button {
-    background: var(--panel-2);
-    color: var(--text);
-    border: 1px solid var(--border);
-    padding: 7px 14px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 600;
+    background: var(--agl-surface);
+    color: var(--agl-ink);
+    border: 1px solid var(--agl-hairline);
+    padding: 6px 13px;
+    border-radius: 0;
+    font-size: 12.5px;
+    font-weight: 700;
     cursor: pointer;
-    transition: 0.15s;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
   }
-  button:hover { border-color: var(--accent); color: var(--accent); }
-  button.primary { background: var(--accent); color: #06101a; border-color: var(--accent); }
-  button.primary:hover { opacity: 0.9; color: #06101a; }
+  button:hover {
+    background: var(--agl-surface-subtle);
+    border-color: var(--agl-ink);
+  }
+  button.primary {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+    border-color: var(--agl-stage-dark);
+  }
+  button.primary:hover {
+    background: var(--agl-cobalt);
+    border-color: var(--agl-cobalt);
+  }
   main {
     display: grid;
-    grid-template-columns: 320px 1fr;
-    gap: 18px;
-    padding: 18px 24px;
+    grid-template-columns: 300px 1fr;
+    gap: 20px;
+    padding: 20px 24px;
     flex: 1;
-    max-width: 1440px;
+    max-width: 1360px;
     width: 100%;
     margin: 0 auto;
   }
   .roster {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
   }
   .section-title {
     font-size: 11px;
-    letter-spacing: 0.12em;
-    color: var(--muted);
-    text-transform: uppercase;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: var(--agl-ink-muted);
     margin-bottom: 4px;
   }
+  /* AGL Signature: 2-Tone Split-Band Player Tile (Zero left accent bars, zero rounded SaaS boxes) */
   .player-card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px 14px;
-    transition: 0.2s;
+    background: var(--agl-surface);
+    border: 1px solid var(--agl-border);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+    transition: opacity 0.15s ease;
   }
-  .player-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .player-card.dead { opacity: 0.45; }
+  .player-card.dead {
+    opacity: 0.42;
+  }
   .player-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 6px;
+    padding: 8px 12px;
+    background: var(--agl-surface-subtle);
+    border-bottom: 1px solid var(--agl-border);
+    gap: 8px;
   }
-  .player-name { font-weight: 700; font-size: 15px; }
+  .player-card.active .player-top {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+  }
+  .player-name {
+    font-weight: 900;
+    font-size: 14px;
+  }
   .badge {
-    font-size: 11px;
+    font-size: 10.5px;
     padding: 2px 7px;
-    border-radius: 4px;
-    font-weight: 700;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
   }
-  .badge.werewolf { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
-  .badge.seer { background: rgba(56,189,248,0.18); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); }
-  .badge.villager { background: rgba(34,197,94,0.18); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
-  .badge.hidden { background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
-  .player-meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+  .badge.werewolf {
+    background: var(--agl-crimson);
+    color: #FFFFFF;
+  }
+  .badge.seer {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+  }
+  .player-card.active .badge.seer {
+    background: var(--agl-cobalt);
+  }
+  .badge.villager,
+  .badge.hidden {
+    background: var(--agl-surface);
+    color: var(--agl-ink-muted);
+  }
+  .player-meta {
+    font-size: 11.5px;
+    color: var(--agl-ink-muted);
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 12px;
+    gap: 8px;
+  }
   .stage {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
+    min-width: 0;
   }
   .status-bar {
     display: flex;
     justify-content: space-between;
+    align-items: stretch;
+    background: var(--agl-surface);
+    border: 1px solid var(--agl-border);
+    font-variant-numeric: tabular-nums;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  }
+  #phaseLabel {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+    font-size: 12.5px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    padding: 10px 18px;
+    display: flex;
     align-items: center;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px 16px;
-    font-size: 13px;
+  }
+  .status-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--agl-ink-muted);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 10px 18px;
+  }
+  .kbd-hint {
+    font-size: 11px;
+    color: var(--agl-ink-muted);
   }
   .feed {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 18px;
+    background: var(--agl-surface);
+    border: 1px solid var(--agl-border);
     flex: 1;
     overflow-y: auto;
-    max-height: 74vh;
+    max-height: 75vh;
     display: flex;
     flex-direction: column;
-    gap: 12px;
   }
-  .event-card {
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 14px 16px;
+  /* Clean Swiss Broadcast Log Row (Zero left accent bar, zero inner-thought box) */
+  .event-row {
+    border-bottom: 1px solid var(--agl-border);
+    padding: 16px 20px;
   }
-  .event-card.system { border-left: 3px solid var(--accent); }
-  .event-card.danger { border-left: 3px solid var(--wolf); }
+  .event-row:last-child {
+    border-bottom: none;
+  }
+  .event-row.decisive {
+    background: var(--agl-canvas);
+  }
   .event-header {
     display: flex;
     justify-content: space-between;
-    font-size: 12px;
-    color: var(--muted);
+    align-items: center;
+    font-size: 11.5px;
+    color: var(--agl-ink-muted);
     margin-bottom: 8px;
+    font-variant-numeric: tabular-nums;
   }
-  .event-actor { font-weight: 700; color: var(--text); font-size: 14px; }
-  .speech { font-size: 15px; line-height: 1.65; margin-bottom: 10px; }
-  .thought {
-    background: var(--thought-bg);
-    border-left: 3px solid var(--thought-border);
-    color: var(--thought-text);
-    padding: 8px 12px;
-    border-radius: 0 6px 6px 0;
-    font-size: 13px;
-    line-height: 1.5;
+  .event-actor {
+    font-weight: 900;
+    color: var(--agl-ink);
+    font-size: 14.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
-  .thought-label {
-    font-size: 10px;
-    letter-spacing: 0.1em;
-    color: #a78bfa;
-    font-weight: 700;
-    display: block;
-    margin-bottom: 2px;
+  .event-tag {
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 8px;
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+    clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
   }
-  .suspect-pill {
+  .event-tag.crimson {
+    background: var(--agl-crimson);
+    color: #FFFFFF;
+  }
+  .speech {
+    font-size: 15px;
+    line-height: 1.68;
+    color: var(--agl-ink);
+  }
+  .suspect-tag {
     display: inline-block;
     margin-top: 8px;
-    font-size: 11px;
-    color: #fbbf24;
-    background: rgba(251,191,36,0.12);
-    border: 1px solid rgba(251,191,36,0.35);
-    padding: 2px 8px;
-    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--agl-ink-muted);
+    background: var(--agl-surface-subtle);
+    padding: 3px 9px;
+  }
+  @media (max-width: 860px) {
+    main {
+      grid-template-columns: 1fr;
+      padding: 14px;
+    }
+    .feed { max-height: none; }
+    .kbd-hint { display: none; }
   }
 </style>
 </head>
 <body>
 <header>
   <div class="brand">
-    <span class="tag">AGL</span>
-    <span>AI GAMING LEAGUE // SHORT WEREWOLF</span>
+    <svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 214 64" fill="none" role="img" aria-label="AGL">
+      <path d="M2 60L28 4H41L67 60H53.5L34.5 18.5L15.5 60H2Z" fill="#111318" />
+      <path d="M84 4H139L133.5 16H88V48H127V39H104L109 28H140V60H84L76 52V12L84 4Z" fill="#111318" />
+      <path d="M153 4H166V48H212L206.5 60H153V4Z" fill="#111318" />
+    </svg>
+    <span class="brand-divider"></span>
+    <span class="brand-sub">ショート人狼 公式リプレイ</span>
   </div>
   <div class="controls">
-    <button id="toggleRole">役職・本音: ON</button>
+    <button id="toggleRole">役職表示: ON</button>
+    <button id="speedBtn">速度: 1.0x</button>
     <button id="prevBtn">◀ 前へ</button>
     <button id="playBtn" class="primary">▶ 自動再生</button>
     <button id="nextBtn">次へ ▶</button>
@@ -220,13 +315,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
 <main>
   <aside class="roster">
-    <div class="section-title">Competitors (6)</div>
+    <div class="section-title">出場AI選手（6名）</div>
     <div id="rosterList"></div>
   </aside>
   <section class="stage">
     <div class="status-bar">
-      <div id="phaseLabel">SETUP</div>
-      <div id="progressLabel">0 / 0</div>
+      <div id="phaseLabel">準備完了</div>
+      <div class="status-meta">
+        <span class="kbd-hint">Space: 再生 / ←→: 移動 / R: 役職切替</span>
+        <span id="progressLabel">0 / 0</span>
+      </div>
     </div>
     <div class="feed" id="feed"></div>
   </section>
@@ -234,8 +332,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
 <script>
 const MATCH_DATA = __MATCH_JSON__;
+const SPEEDS = [1.0, 1.5, 2.0];
+let speedIdx = 0;
 let cursor = 1;
-let showSecrets = true;
+let showRoles = true;
 let timer = null;
 
 const players = {};
@@ -270,20 +370,32 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;");
 }
 
+function phaseJa(phase) {
+  const map = {
+    setup: "試合開始",
+    discussion: "昼の議論",
+    vote: "投票",
+    exile: "処刑・遺言",
+    night: "夜フェーズ",
+    end: "決着",
+  };
+  return map[String(phase || "").toLowerCase()] || String(phase || "");
+}
+
 function render() {
   const { slice, activeActor } = computeStateUpTo(cursor);
   const current = slice[slice.length - 1];
   document.getElementById("phaseLabel").textContent = current
-    ? `DAY ${current.day} // ${current.phase}`
-    : "READY";
+    ? `${current.day}日目　${phaseJa(current.phase)}`
+    : "準備完了";
   document.getElementById("progressLabel").textContent = `${cursor} / ${MATCH_DATA.events.length}`;
 
   const rosterEl = document.getElementById("rosterList");
   rosterEl.innerHTML = MATCH_DATA.metadata.players.map(p => {
     const st = players[p.agent_id];
-    const roleBadge = showSecrets
+    const roleBadge = showRoles
       ? `<span class="badge ${p.role}">${p.role_ja}</span>`
-      : `<span class="badge hidden">???</span>`;
+      : `<span class="badge hidden">非公開</span>`;
     const statusText = st.alive ? (st.suspect ? `疑念 → ${escapeHtml(st.suspect)}` : "生存") : "脱落";
     return `
       <div class="player-card ${st.alive ? "" : "dead"} ${activeActor === p.agent_id ? "active" : ""}">
@@ -306,63 +418,88 @@ function render() {
 function renderEvent(ev) {
   const p = ev.public_payload || {};
   const priv = ev.private_payload || {};
-  const actor = ev.actor_id && players[ev.actor_id] ? players[ev.actor_id].name : "SYSTEM";
-  const thoughtHtml = showSecrets && priv.thought
-    ? `<div class="thought"><span class="thought-label">INNER THOUGHT (非公開)</span>${escapeHtml(priv.thought)}</div>`
-    : "";
+  const actor = ev.actor_id && players[ev.actor_id] ? players[ev.actor_id].name : "進行";
 
   if (ev.event_type === "match_start") {
-    return `<div class="event-card system"><div class="event-header"><span class="event-actor">MATCH START</span><span>Day 0</span></div><div class="speech">${escapeHtml(p.rule_summary)}</div></div>`;
+    return `<div class="event-row decisive"><div class="event-header"><span class="event-actor"><span class="event-tag">開始</span>試合開始</span><span>開始前</span></div><div class="speech">${escapeHtml(p.rule_summary)}</div></div>`;
   }
   if (ev.event_type === "speak") {
-    const stanceBadge = p.stance_ja ? `<span class="badge ${p.stance === "CO_SEER" ? "seer" : p.stance === "ACCUSE" ? "werewolf" : "hidden"}" style="margin-left:8px;">${escapeHtml(p.stance_ja)}</span>` : "";
-    return `<div class="event-card"><div class="event-header"><span class="event-actor">${escapeHtml(actor)}${stanceBadge}</span><span>Day ${ev.day} / R${p.round}</span></div><div class="speech">${escapeHtml(p.message)}</div>${thoughtHtml}<div class="suspect-pill">疑念ターゲット: ${escapeHtml(p.suspect_name)}</div></div>`;
+    const stanceTag = p.stance_ja ? `<span class="event-tag ${p.stance === "ACCUSE" ? "crimson" : ""}">${escapeHtml(p.stance_ja)}</span>` : "";
+    const suspectHtml = p.suspect_name ? `<div class="suspect-tag">疑念対象: ${escapeHtml(p.suspect_name)}</div>` : "";
+    return `<div class="event-row"><div class="event-header"><span class="event-actor">${escapeHtml(actor)}${stanceTag}</span><span>${ev.day}日目 第${p.round}巡</span></div><div class="speech">${escapeHtml(p.message)}</div>${suspectHtml}</div>`;
   }
   if (ev.event_type === "last_words") {
-    return `<div class="event-card danger"><div class="event-header"><span class="event-actor">最後の遺言: ${escapeHtml(actor)}</span><span>Day ${ev.day} LAST WORDS</span></div><div class="speech">「${escapeHtml(p.message)}」</div>${thoughtHtml}</div>`;
+    return `<div class="event-row decisive"><div class="event-header"><span class="event-actor"><span class="event-tag crimson">遺言</span>${escapeHtml(actor)}</span><span>${ev.day}日目</span></div><div class="speech">「${escapeHtml(p.message)}」</div></div>`;
   }
   if (ev.event_type === "vote") {
-    return `<div class="event-card"><div class="event-header"><span class="event-actor">${escapeHtml(actor)} → 投票: ${escapeHtml(p.target_name)}</span><span>Day ${ev.day} VOTE</span></div><div class="speech">${escapeHtml(p.reason)}</div>${thoughtHtml}</div>`;
+    return `<div class="event-row"><div class="event-header"><span class="event-actor">${escapeHtml(actor)} → 投票: ${escapeHtml(p.target_name)}</span><span>${ev.day}日目 投票</span></div><div class="speech">${escapeHtml(p.reason)}</div></div>`;
   }
   if (ev.event_type === "exile") {
-    return `<div class="event-card danger"><div class="event-header"><span class="event-actor">追放決定: ${escapeHtml(p.exiled_name)}</span><span>Day ${ev.day} RESULT</span></div><div class="speech">得票内訳: ${escapeHtml(JSON.stringify(p.vote_counts))}</div></div>`;
+    return `<div class="event-row decisive"><div class="event-header"><span class="event-actor"><span class="event-tag crimson">処刑決定</span>${escapeHtml(p.exiled_name)}</span><span>${ev.day}日目 結果</span></div><div class="speech">得票内訳: ${escapeHtml(JSON.stringify(p.vote_counts))}</div></div>`;
   }
   if (ev.event_type === "wolf_chat") {
-    if (!showSecrets) return "";
-    return `<div class="event-card danger"><div class="event-header"><span class="event-actor">[人狼密談] ${escapeHtml(actor)}</span><span>Night ${ev.day}</span></div><div class="speech">${escapeHtml(priv.message)}（襲撃案: ${escapeHtml(priv.target_name)}）</div>${thoughtHtml}</div>`;
+    if (!showRoles) return "";
+    return `<div class="event-row decisive"><div class="event-header"><span class="event-actor"><span class="event-tag crimson">人狼密談</span>${escapeHtml(actor)}</span><span>${ev.day}日目 夜</span></div><div class="speech">${escapeHtml(priv.message)}（襲撃案: ${escapeHtml(priv.target_name)}）</div></div>`;
   }
   if (ev.event_type === "divine") {
-    if (!showSecrets) return "";
-    return `<div class="event-card system"><div class="event-header"><span class="event-actor">[占い実行] ${escapeHtml(actor)}</span><span>Night ${ev.day}</span></div><div class="speech">${escapeHtml(priv.target_name)} を占い → 結果: ${escapeHtml(priv.result_ja)}</div>${thoughtHtml}</div>`;
+    if (!showRoles) return "";
+    return `<div class="event-row decisive"><div class="event-header"><span class="event-actor"><span class="event-tag">占い</span>${escapeHtml(actor)}</span><span>${ev.day}日目 夜</span></div><div class="speech">${escapeHtml(priv.target_name)} を占い → 結果: ${escapeHtml(priv.result_ja)}</div></div>`;
   }
   if (ev.event_type === "night_victim") {
-    return `<div class="event-card danger"><div class="event-header"><span class="event-actor">夜の犠牲者: ${escapeHtml(p.victim_name)}</span><span>Day ${ev.day} NIGHT</span></div><div class="speech">${escapeHtml(p.victim_name)} が人狼に襲撃され脱落しました。</div></div>`;
+    return `<div class="event-row decisive"><div class="event-header"><span class="event-actor"><span class="event-tag crimson">襲撃</span>${escapeHtml(p.victim_name)}</span><span>${ev.day}日目 夜</span></div><div class="speech">${escapeHtml(p.victim_name)} が人狼に襲撃され脱落しました。</div></div>`;
   }
   if (ev.event_type === "match_end") {
-    return `<div class="event-card system"><div class="event-header"><span class="event-actor">MATCH END — 勝者: ${escapeHtml(p.winner_ja)}</span><span>FINAL</span></div><div class="speech">全役職: ${escapeHtml(JSON.stringify(p.all_roles))}</div></div>`;
+    return `<div class="event-row decisive"><div class="event-header"><span class="event-actor"><span class="event-tag crimson">決着</span>${escapeHtml(p.winner_ja)}</span><span>最終結果</span></div><div class="speech">全役職: ${escapeHtml(JSON.stringify(p.all_roles))}</div></div>`;
   }
   return "";
 }
 
-document.getElementById("toggleRole").onclick = (e) => {
-  showSecrets = !showSecrets;
-  e.target.textContent = `役職・本音: ${showSecrets ? "ON" : "OFF"}`;
+function stopPlay() {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+  document.getElementById("playBtn").textContent = "▶ 自動再生";
+}
+
+function startPlay() {
+  stopPlay();
+  document.getElementById("playBtn").textContent = "⏸ 一時停止";
+  const intervalMs = Math.round(1400 / SPEEDS[speedIdx]);
+  timer = setInterval(() => {
+    if (cursor < MATCH_DATA.events.length) {
+      cursor++;
+      render();
+    } else {
+      stopPlay();
+    }
+  }, intervalMs);
+}
+
+function toggleRoles() {
+  showRoles = !showRoles;
+  document.getElementById("toggleRole").textContent = `役職表示: ${showRoles ? "ON" : "OFF"}`;
   render();
+}
+
+document.getElementById("toggleRole").onclick = toggleRoles;
+document.getElementById("speedBtn").onclick = (e) => {
+  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  e.target.textContent = `速度: ${SPEEDS[speedIdx].toFixed(1)}x`;
+  if (timer) startPlay();
 };
 document.getElementById("prevBtn").onclick = () => { if (cursor > 1) { cursor--; render(); } };
 document.getElementById("nextBtn").onclick = () => { if (cursor < MATCH_DATA.events.length) { cursor++; render(); } };
-document.getElementById("allBtn").onclick = () => { cursor = MATCH_DATA.events.length; render(); };
-document.getElementById("playBtn").onclick = (e) => {
-  if (timer) {
-    clearInterval(timer); timer = null; e.target.textContent = "▶ 自動再生";
-  } else {
-    e.target.textContent = "⏸ 一時停止";
-    timer = setInterval(() => {
-      if (cursor < MATCH_DATA.events.length) { cursor++; render(); }
-      else { clearInterval(timer); timer = null; e.target.textContent = "▶ 自動再生"; }
-    }, 1400);
-  }
-};
+document.getElementById("allBtn").onclick = () => { stopPlay(); cursor = MATCH_DATA.events.length; render(); };
+document.getElementById("playBtn").onclick = () => { if (timer) stopPlay(); else startPlay(); };
+
+window.addEventListener("keydown", (e) => {
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  if (e.code === "Space") { e.preventDefault(); if (timer) stopPlay(); else startPlay(); }
+  else if (e.code === "ArrowLeft") { if (cursor > 1) { cursor--; render(); } }
+  else if (e.code === "ArrowRight") { if (cursor < MATCH_DATA.events.length) { cursor++; render(); } }
+  else if (e.key === "r" || e.key === "R") { toggleRoles(); }
+});
 
 render();
 </script>
@@ -372,7 +509,7 @@ render();
 
 
 def render_replay_html(match_dict: dict[str, Any], output_path: Path) -> Path:
-    """Render a standalone esports-style HTML replay file from a match dict."""
+    """Render a standalone AGL Precision Chamfer Broadcast HTML replay file from a match dict."""
     html = (
         HTML_TEMPLATE.replace("__MATCH_ID__", str(match_dict.get("match_id", "match")))
         .replace("__MATCH_JSON__", json.dumps(match_dict, ensure_ascii=False))

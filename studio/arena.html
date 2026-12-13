@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:," />
+<title>AGL — ポーカー公式スタジオ</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
+<style>
+  :root {
+    --agl-canvas: #F5F6F8;
+    --agl-surface: #FFFFFF;
+    --agl-surface-subtle: #EBEEF3;
+    --agl-border: rgba(17, 19, 24, 0.12);
+    --agl-hairline: rgba(17, 19, 24, 0.22);
+    --agl-ink: #111318;
+    --agl-ink-muted: #5A6270;
+    --agl-crimson: #D92D3E;
+    --agl-cobalt: #1D5BFF;
+    --agl-stage-dark: #14161D;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Noto Sans JP", "Inter", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", system-ui, sans-serif;
+    background: var(--agl-canvas);
+    color: var(--agl-ink);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* AGL Top Control Rail (Zero rounded SaaS pills) */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 18px;
+    background: var(--agl-surface);
+    border-bottom: 1px solid var(--agl-border);
+    gap: 12px;
+    flex-wrap: wrap;
+    z-index: 30;
+  }
+  body.rec-mode .toolbar,
+  body.rec-mode .hud-top,
+  body.rec-mode .broadcast-dock,
+  body.rec-mode .cutin-wrap,
+  body.hud-off .hud-top,
+  body.hud-off .broadcast-dock,
+  body.hud-off .cutin-wrap {
+    display: none !important;
+  }
+  .toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--agl-ink);
+  }
+  .brand-mark {
+    display: block;
+    height: 22px;
+    width: auto;
+    flex-shrink: 0;
+  }
+  .brand-divider {
+    width: 1px;
+    height: 18px;
+    background: var(--agl-hairline);
+    flex-shrink: 0;
+  }
+  #matchTitle {
+    color: var(--agl-ink-muted);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tb-btn, label.tb-btn {
+    background: var(--agl-surface);
+    color: var(--agl-ink);
+    border: 1px solid var(--agl-hairline);
+    padding: 5px 11px;
+    border-radius: 0;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+  .tb-btn:hover, label.tb-btn:hover {
+    background: var(--agl-surface-subtle);
+    border-color: var(--agl-ink);
+  }
+  .tb-btn.accent {
+    background: var(--agl-stage-dark);
+    border-color: var(--agl-stage-dark);
+    color: #F5F6F8;
+  }
+  .tb-btn.accent:hover {
+    background: var(--agl-cobalt);
+    border-color: var(--agl-cobalt);
+  }
+  input[type="file"] { display: none; }
+
+  /* Calm Broadcast Stage Frame */
+  .stage-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--agl-canvas);
+    padding: 12px;
+    overflow: hidden;
+  }
+  body.rec-mode .stage-wrap {
+    background: var(--agl-stage-dark);
+    padding: 0;
+  }
+
+  .viewport {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 1440px;
+    max-height: 810px;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--agl-stage-dark);
+    border: 1px solid var(--agl-border);
+  }
+  body.rec-mode .viewport {
+    max-width: none;
+    max-height: none;
+    border: none;
+  }
+  .viewport.shorts {
+    width: auto;
+    height: 100%;
+    max-height: 860px;
+    aspect-ratio: 9 / 16;
+  }
+  canvas#glCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* =====================================================================
+     AGL Signature: Precision Chamfer Broadcast Scorebug (45° Cut + 2-Tone)
+     ===================================================================== */
+  .hud-top {
+    position: absolute;
+    top: 18px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .scorebug-left {
+    display: flex;
+    align-items: stretch;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  }
+  .street-badge {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+    font-family: "Inter", "Noto Sans JP", sans-serif;
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    padding: 9px 16px;
+    display: flex;
+    align-items: center;
+  }
+  .hand-info {
+    background: var(--agl-canvas);
+    color: var(--agl-ink);
+    font-weight: 800;
+    font-size: 12.5px;
+    padding: 9px 22px 9px 14px;
+    display: flex;
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hud-right {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+  }
+  .pot-bug {
+    display: flex;
+    align-items: stretch;
+    clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .pot-label {
+    background: var(--agl-stage-dark);
+    color: #9CA3AF;
+    font-family: "Inter", sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    padding: 9px 12px 9px 20px;
+    display: flex;
+    align-items: center;
+  }
+  .pot-hud {
+    background: var(--agl-canvas);
+    color: var(--agl-ink);
+    font-family: "Inter", sans-serif;
+    font-weight: 900;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    padding: 7px 16px;
+    display: flex;
+    align-items: center;
+    letter-spacing: 0.03em;
+  }
+  .step-counter {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+    font-family: "Inter", sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    padding: 9px 14px;
+    display: flex;
+    align-items: center;
+  }
+
+  /* Precision Chamfer Cut-In Banner (Zero left-bar, zero cartoon skew) */
+  .cutin-wrap {
+    position: absolute;
+    top: 66px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 15;
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.2, 1.0, 0.3, 1);
+  }
+  .cutin-wrap.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .cutin-bar {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+    font-size: clamp(16px, 1.9vw, 22px);
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    padding: 9px 36px;
+    clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  }
+  .cutin-bar.danger {
+    background: var(--agl-crimson);
+    color: #FFFFFF;
+  }
+  .cutin-bar.gold {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+  }
+
+  /* Minimal 1-Row Broadcast Lower-Third (Zero thought strip, zero left-bar) */
+  .broadcast-dock {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    width: min(820px, calc(100% - 40px));
+    pointer-events: none;
+    z-index: 12;
+  }
+  .lower-third {
+    display: flex;
+    align-items: stretch;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  }
+  .lower-third-tag {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .lower-third-body {
+    flex: 1;
+    background: rgba(245, 246, 248, 0.96);
+    padding: 11px 24px 11px 18px;
+    display: flex;
+    align-items: center;
+  }
+  .commentary-text {
+    font-size: clamp(13.5px, 1.35vw, 16px);
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--agl-ink);
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 214 64" fill="none" role="img" aria-label="AGL">
+        <path d="M2 60L28 4H41L67 60H53.5L34.5 18.5L15.5 60H2Z" fill="#111318" />
+        <path d="M84 4H139L133.5 16H88V48H127V39H104L109 28H140V60H84L76 52V12L84 4Z" fill="#111318" />
+        <path d="M153 4H166V48H212L206.5 60H153V4Z" fill="#111318" />
+      </svg>
+      <span class="brand-divider"></span>
+      <span id="matchTitle">ポーカー公式戦</span>
+    </div>
+    <div class="toolbar-right">
+      <label class="tb-btn">JSON読込<input type="file" id="fileInput" accept=".json" /></label>
+      <button class="tb-btn" id="cameraBtn">カメラ: AUTO</button>
+      <button class="tb-btn" id="aspectBtn">画面比: 16:9</button>
+      <button class="tb-btn" id="cardsBtn">手札公開: ON</button>
+      <button class="tb-btn" id="recBtn">収録モード (H)</button>
+      <button class="tb-btn" id="prevBtn">◀ 前へ</button>
+      <button class="tb-btn accent" id="playBtn">▶ 再生</button>
+      <button class="tb-btn" id="nextBtn">次へ ▶</button>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="viewport" id="viewport">
+      <canvas id="glCanvas"></canvas>
+
+      <div class="hud-top">
+        <div class="scorebug-left">
+          <div class="street-badge" id="streetBadge">PREFLOP</div>
+          <div class="hand-info" id="handInfo">プリフロップ</div>
+        </div>
+        <div class="hud-right">
+          <div class="pot-bug">
+            <div class="pot-label">POT</div>
+            <div class="pot-hud" id="potHud">0</div>
+          </div>
+          <div class="step-counter" id="stepCounter">1 / 5</div>
+        </div>
+      </div>
+
+      <div class="cutin-wrap" id="cutinWrap">
+        <div class="cutin-bar gold" id="cutinBar">オールイン</div>
+      </div>
+
+      <div class="broadcast-dock">
+        <div class="lower-third">
+          <div class="lower-third-tag">実況</div>
+          <div class="lower-third-body">
+            <div class="commentary-text" id="commentaryText">スタジオを起動しています…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/arena/arena_app.js"></script>
+</body>
+</html>

@@ -13,8 +13,14 @@
 
 ```text
 ai-gaming-league/
+├── DESIGN.md                  # プロジェクト全体のデザイン正本（脱AIスロップ・色彩・UI・3D・音響）
+├── AGENTS.md                  # AIエージェント向け常時適用ルール
 ├── docs/
-│   └── ARCHITECTURE.md        # 決定仕様・レギュレーション・検証計画
+│   ├── ARCHITECTURE.md        # 決定仕様・レギュレーション・検証計画
+│   ├── QUALITY_STANDARDS.md   # 品質安定基準・パラメーター管理・サーフェス別QAゲート
+│   └── SHORTS_PRODUCTION_MANUAL.md # YouTube Shorts 制作マニュアル
+├── studio/                    # 3Dスタジオ（人狼: index.html / ポーカー: arena.html）
+├── video-editor/              # Remotion 4 公式Shortsコンポジター
 ├── src/agl/
 │   ├── engine/                # Layer 1: 決定論的ゲームカーネル＆イベントログ
 │   ├── agents/                # Layer 2: AI選手定義・LLMプロキシ・記憶管理

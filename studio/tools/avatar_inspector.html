@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:," />
+<title>AGL — VTuber アバター単体インスペクター</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
+<style>
+  :root {
+    --agl-canvas: #F5F6F8;
+    --agl-surface: #FFFFFF;
+    --agl-surface-subtle: #EBEEF3;
+    --agl-border: rgba(17, 19, 24, 0.12);
+    --agl-hairline: rgba(17, 19, 24, 0.22);
+    --agl-ink: #111318;
+    --agl-ink-muted: #5A6270;
+    --agl-crimson: #D92D3E;
+    --agl-cobalt: #1D5BFF;
+    --agl-stage-dark: #14161D;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Noto Sans JP", "Inter", system-ui, sans-serif;
+    background: var(--agl-canvas);
+    color: var(--agl-ink);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+    background: var(--agl-surface);
+    border-bottom: 1px solid var(--agl-border);
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .brand svg { height: 22px; display: block; }
+  .brand-divider { width: 1px; height: 18px; background: var(--agl-hairline); }
+  .brand-sub { color: var(--agl-ink-muted); font-weight: 700; }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  select, button {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--agl-surface);
+    color: var(--agl-ink);
+    border: 1px solid var(--agl-hairline);
+    padding: 6px 12px;
+    border-radius: 0;
+    cursor: pointer;
+  }
+  button:hover { background: var(--agl-surface-subtle); border-color: var(--agl-ink); }
+  button.active {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+    border-color: var(--agl-stage-dark);
+  }
+  button.danger {
+    background: var(--agl-crimson);
+    color: #FFFFFF;
+    border-color: var(--agl-crimson);
+  }
+
+  .workspace {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    min-height: 0;
+  }
+  .stage-pane {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--agl-stage-dark);
+    overflow: hidden;
+  }
+  .stage-pane.bg-light { background: #F5F6F8; }
+  .stage-pane.bg-checker {
+    background-color: #E5E7EB;
+    background-image:
+      linear-gradient(45deg, #CBD5E1 25%, transparent 25%),
+      linear-gradient(-45deg, #CBD5E1 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #CBD5E1 75%),
+      linear-gradient(-45deg, transparent 75%, #CBD5E1 75%);
+    background-size: 24px 24px;
+    background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+  }
+  .stage-pane.bg-chroma { background: #00D84A; }
+  canvas#glCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+  .stage-tag {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    display: flex;
+    pointer-events: none;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  }
+  .stage-tag-dark {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    padding: 7px 14px;
+  }
+  .stage-tag-light {
+    background: var(--agl-canvas);
+    color: var(--agl-ink);
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 7px 18px 7px 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .inspector-pane {
+    background: var(--agl-surface);
+    border-left: 1px solid var(--agl-border);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-section {
+    border-bottom: 1px solid var(--agl-border);
+    padding: 14px 16px;
+  }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    color: var(--agl-ink-muted);
+  }
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .btn-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .slider-row:last-child { margin-bottom: 0; }
+  .slider-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--agl-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--agl-stage-dark);
+  }
+  .toggle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .toggle-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .telemetry {
+    font-family: "Inter", monospace;
+    font-size: 11.5px;
+    line-height: 1.65;
+    color: var(--agl-ink-muted);
+    font-variant-numeric: tabular-nums;
+    background: var(--agl-canvas);
+    padding: 10px 12px;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 214 64" fill="none" role="img" aria-label="AGL">
+        <path d="M2 60L28 4H41L67 60H53.5L34.5 18.5L15.5 60H2Z" fill="#111318" />
+        <path d="M84 4H139L133.5 16H88V48H127V39H104L109 28H140V60H84L76 52V12L84 4Z" fill="#111318" />
+        <path d="M153 4H166V48H212L206.5 60H153V4Z" fill="#111318" />
+      </svg>
+      <span class="brand-divider"></span>
+      <span class="brand-sub">VTuber アバター単体インスペクター</span>
+    </div>
+    <div class="header-right">
+      <select id="charSelect">
+        <option value="lyra">LYRA（v2.0 多層リグ）</option>
+        <option value="orion">ORION（v1.0 旧2分割）</option>
+      </select>
+      <button id="shakeBtn" class="danger">髪揺れテスト</button>
+      <button id="resetBtn">リセット</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <div class="stage-pane" id="stagePane">
+      <canvas id="glCanvas"></canvas>
+      <div class="stage-tag">
+        <div class="stage-tag-dark" id="stageChar">LYRA</div>
+        <div class="stage-tag-light" id="stageSchema">LOADING</div>
+      </div>
+    </div>
+
+    <aside class="inspector-pane">
+      <div class="panel-section">
+        <div class="section-head"><span class="section-title">表情テスト</span></div>
+        <div class="btn-grid" id="exprBtns">
+          <button data-expr="neutral" class="active">通常</button>
+          <button data-expr="confident">強気</button>
+          <button data-expr="sweat">焦り</button>
+          <button data-expr="all_in">オールイン</button>
+          <button data-expr="winner">勝利</button>
+          <button data-expr="folded">フォールド</button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-head"><span class="section-title">Live2D 擬似3Dモーション・視線</span></div>
+        <div class="toggle-list" style="margin-bottom: 12px;">
+          <label class="toggle-item"><span>マウス追従（視線先行＋3D首振り）</span><input type="checkbox" id="mouseTrackChk" checked /></label>
+          <label class="toggle-item"><span>自動まばたき</span><input type="checkbox" id="autoBlinkChk" checked /></label>
+          <label class="toggle-item"><span>口パクデモ</span><input type="checkbox" id="talkDemoChk" /></label>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Angle X（左右振り）</span><span id="yawVal">0.00</span></div>
+          <input type="range" id="yawSlider" min="-1.0" max="1.0" step="0.02" value="0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Angle Y（上下向き）</span><span id="pitchVal">0.00</span></div>
+          <input type="range" id="pitchSlider" min="-1.0" max="1.0" step="0.02" value="0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Angle Z（首傾き）</span><span id="tiltVal">0.00</span></div>
+          <input type="range" id="tiltSlider" min="-0.10" max="0.10" step="0.005" value="0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>カメラ距離（Zoom）</span><span id="zoomVal">3.30</span></div>
+          <input type="range" id="zoomSlider" min="1.7" max="5.0" step="0.05" value="3.3" />
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-head"><span class="section-title">レイヤー単体表示（透過・補完チェック）</span></div>
+        <div class="toggle-list">
+          <label class="toggle-item"><span>back_hair（後ろ髪）</span><input type="checkbox" data-layer="back_hair" checked /></label>
+          <label class="toggle-item"><span>body（胴体・首補完）</span><input type="checkbox" data-layer="body" checked /></label>
+          <label class="toggle-item"><span>face（顔ベース・表情）</span><input type="checkbox" data-layer="face" checked /></label>
+          <label class="toggle-item"><span>eyes（白目クリッピング視線）</span><input type="checkbox" data-layer="eyes" checked /></label>
+          <label class="toggle-item"><span>front_hair（前髪・横髪）</span><input type="checkbox" data-layer="front_hair" checked /></label>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-head"><span class="section-title">背景切替（エッジ検証）</span></div>
+        <div class="btn-grid-2" id="bgBtns">
+          <button data-bg="dark" class="active">暗色ステージ</button>
+          <button data-bg="light">ライト背景</button>
+          <button data-bg="checker">透過チェッカー</button>
+          <button data-bg="chroma">グリーンバック</button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-head"><span class="section-title">リグ計測値（Telemetry）</span></div>
+        <div class="telemetry" id="telemetryBox">loading...</div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { VTuberAvatar } from "../js/arena/seat_avatar.js";
+
+    const canvas = document.getElementById("glCanvas");
+    const stagePane = document.getElementById("stagePane");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 50);
+    camera.position.set(0, 1.38, 3.3);
+    camera.lookAt(0, 1.34, 0);
+
+    scene.add(new THREE.HemisphereLight(0xf5f6f8, 0x14161d, 0.85));
+    const key = new THREE.DirectionalLight(0xffffff, 0.9);
+    key.position.set(2, 4, 4);
+    scene.add(key);
+
+    let currentAvatar = null;
+    let targetYaw = 0;
+    let targetPitch = 0;
+    let targetRoll = 0;
+    let mouseGazeX = 0;
+    let mouseGazeY = 0;
+    let currentExpr = "neutral";
+
+    function resize() {
+      const w = stagePane.clientWidth;
+      const h = stagePane.clientHeight;
+      camera.aspect = w / Math.max(h, 1);
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    async function loadCharacter(charId) {
+      if (currentAvatar) {
+        scene.remove(currentAvatar.group);
+        currentAvatar.dispose();
+      }
+      const manifestUrl = `../assets/vtuber/${charId}/manifest.json`;
+      currentAvatar = new VTuberAvatar({
+        id: charId,
+        name: charId.toUpperCase(),
+        subtitle: "INSPECTOR",
+        vtuberManifestUrl: manifestUrl,
+        avatarHeight: 2.55,
+      });
+      // Hide in-game nameplate & floor ring for pure model inspection
+      currentAvatar.plateSprite.visible = false;
+      currentAvatar.badgeSprite.visible = false;
+      currentAvatar.rig.children.forEach((c) => {
+        if (c.isMesh && c.material === currentAvatar.floorRingMat) c.visible = false;
+      });
+      scene.add(currentAvatar.group);
+
+      document.getElementById("stageChar").textContent = charId.toUpperCase();
+      try {
+        const meta = await (await fetch(manifestUrl)).json();
+        document.getElementById("stageSchema").textContent = `SCHEMA v${meta.schema_version || "1.0"} · ${meta.width}x${meta.height}`;
+      } catch {
+        document.getElementById("stageSchema").textContent = "ERROR";
+      }
+      applyExpression(currentExpr);
+    }
+
+    function applyExpression(expr) {
+      currentExpr = expr;
+      if (!currentAvatar) return;
+      currentAvatar.setFolded(expr === "folded");
+      if (expr !== "folded") currentAvatar.setExpression(expr);
+      document.querySelectorAll("#exprBtns button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.expr === expr);
+      });
+    }
+
+    // UI Bindings
+    document.getElementById("charSelect").addEventListener("change", (e) => loadCharacter(e.target.value));
+    document.querySelectorAll("#exprBtns button").forEach((btn) => {
+      btn.addEventListener("click", () => applyExpression(btn.dataset.expr));
+    });
+    document.getElementById("shakeBtn").addEventListener("click", () => {
+      if (currentAvatar) currentAvatar.impulseHair(Math.random() > 0.5 ? 0.9 : -0.9);
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      targetYaw = 0;
+      targetPitch = 0;
+      targetRoll = 0;
+      mouseGazeX = 0;
+      mouseGazeY = 0;
+      document.getElementById("yawSlider").value = 0;
+      document.getElementById("yawVal").textContent = "0.00";
+      document.getElementById("pitchSlider").value = 0;
+      document.getElementById("pitchVal").textContent = "0.00";
+      document.getElementById("tiltSlider").value = 0;
+      document.getElementById("tiltVal").textContent = "0.00";
+      document.getElementById("zoomSlider").value = 3.3;
+      document.getElementById("zoomVal").textContent = "3.30";
+      camera.position.set(0, 1.38, 3.3);
+      camera.lookAt(0, 1.34, 0);
+      applyExpression("neutral");
+    });
+
+    document.getElementById("yawSlider").addEventListener("input", (e) => {
+      document.getElementById("mouseTrackChk").checked = false;
+      targetYaw = parseFloat(e.target.value);
+      mouseGazeX = targetYaw * 0.011;
+      document.getElementById("yawVal").textContent = targetYaw.toFixed(2);
+    });
+    document.getElementById("pitchSlider").addEventListener("input", (e) => {
+      document.getElementById("mouseTrackChk").checked = false;
+      targetPitch = parseFloat(e.target.value);
+      mouseGazeY = targetPitch * 0.006;
+      document.getElementById("pitchVal").textContent = targetPitch.toFixed(2);
+    });
+    document.getElementById("tiltSlider").addEventListener("input", (e) => {
+      document.getElementById("mouseTrackChk").checked = false;
+      targetRoll = parseFloat(e.target.value);
+      document.getElementById("tiltVal").textContent = targetRoll.toFixed(2);
+    });
+    document.getElementById("zoomSlider").addEventListener("input", (e) => {
+      const z = parseFloat(e.target.value);
+      document.getElementById("zoomVal").textContent = z.toFixed(2);
+      camera.position.z = z;
+      camera.position.y = z < 2.4 ? 1.65 : 1.38;
+      camera.lookAt(0, z < 2.4 ? 1.62 : 1.34, 0);
+    });
+
+    stagePane.addEventListener("pointermove", (e) => {
+      if (!document.getElementById("mouseTrackChk").checked) return;
+      const rect = stagePane.getBoundingClientRect();
+      const nx = THREE.MathUtils.clamp(((e.clientX - rect.left) / rect.width - 0.5) * 2, -1, 1);
+      const ny = THREE.MathUtils.clamp(-((e.clientY - rect.top) / rect.height - 0.5) * 2, -1, 1);
+      mouseGazeX = nx * 0.011;
+      mouseGazeY = ny * 0.0065;
+      targetYaw = nx * 0.85;
+      targetPitch = ny * 0.72;
+      targetRoll = -nx * 0.065;
+    });
+    stagePane.addEventListener("pointerleave", () => {
+      if (!document.getElementById("mouseTrackChk").checked) return;
+      mouseGazeX = 0;
+      mouseGazeY = 0;
+      targetYaw = 0;
+      targetPitch = 0;
+      targetRoll = 0;
+    });
+
+    document.querySelectorAll("[data-layer]").forEach((chk) => {
+      chk.addEventListener("change", () => {
+        if (!currentAvatar) return;
+        const layer = chk.dataset.layer;
+        const on = chk.checked;
+        if (layer === "back_hair") currentAvatar.backHairPivot.visible = on;
+        if (layer === "front_hair") currentAvatar.frontHairPivot.visible = on;
+        if (layer === "eyes" && currentAvatar.eyeMesh) currentAvatar.eyeMesh.visible = on;
+        if (layer === "body" && currentAvatar.bodyMat) {
+          if (currentAvatar.isV2) currentAvatar.bodyMat.uniforms.uOpacity.value = on ? 1 : 0;
+          else currentAvatar.bodyMat.opacity = on ? 1 : 0;
+        }
+        if (layer === "face" && currentAvatar.headMat) {
+          if (currentAvatar.isV2) currentAvatar.headMat.uniforms.uOpacity.value = on ? 1 : 0;
+          else currentAvatar.headMat.opacity = on ? 1 : 0;
+        }
+      });
+    });
+
+    document.querySelectorAll("#bgBtns button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        stagePane.className = "stage-pane";
+        if (btn.dataset.bg !== "dark") stagePane.classList.add(`bg-${btn.dataset.bg}`);
+        document.querySelectorAll("#bgBtns button").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    let last = performance.now();
+    let elapsed = 0;
+    function tick(now) {
+      requestAnimationFrame(tick);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      elapsed += dt;
+
+      if (currentAvatar) {
+        // Override auto blink / talk from inspector controls
+        if (!document.getElementById("autoBlinkChk").checked) {
+          currentAvatar._blinkTimer = 999;
+          currentAvatar._isBlinking = false;
+        }
+        const talkOn = document.getElementById("talkDemoChk").checked;
+        currentAvatar.active = talkOn;
+        if (talkOn && currentExpr === "neutral") {
+          currentAvatar.expression = "thinking";
+        } else if (!talkOn && currentAvatar.expression === "thinking") {
+          currentAvatar.expression = "neutral";
+        }
+
+        currentAvatar.setLive2DTarget({
+          yaw: targetYaw,
+          pitch: targetPitch,
+          roll: targetRoll,
+          gazeX: mouseGazeX,
+          gazeY: mouseGazeY,
+          manual: true,
+        });
+        currentAvatar.update(dt, elapsed, camera);
+
+        const eyeChk = document.querySelector('[data-layer="eyes"]');
+        if (currentAvatar.eyeMesh && eyeChk && !eyeChk.checked) {
+          currentAvatar.eyeMesh.visible = false;
+        }
+
+        document.getElementById("telemetryBox").textContent =
+          `MODE:      ${currentAvatar.isV2 ? "v2.0 Live2D 24x24 Mesh" : "v1.0 Legacy"}\n` +
+          `ANGLE X:   ${currentAvatar._yawCurrent.toFixed(3)} (Yaw)\n` +
+          `ANGLE Y:   ${currentAvatar._pitchCurrent.toFixed(3)} (Pitch)\n` +
+          `ANGLE Z:   ${currentAvatar._headTiltCurrent.toFixed(3)} (Roll)\n` +
+          `HAIR SWAY: (${currentAvatar._hairSwayX.toFixed(3)}, ${currentAvatar._hairSwayY.toFixed(3)})\n` +
+          `GAZE UV:   (${currentAvatar._gazeCurrent.x.toFixed(4)}, ${currentAvatar._gazeCurrent.y.toFixed(4)})`;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    loadCharacter("lyra");
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

@@ -31,7 +31,7 @@ export interface TimelineCut {
   bgmSilenceBreak: boolean;
   bgmBreakFrames: number;
   layoutMode: "wide_16_9" | "closeup_9_16";
-  transition: "cut" | "flash" | "wipe" | "zoom" | string;
+  transition: "cut" | "flash" | "wipe" | "zoom" | "slide" | string;
   phaseBadge: string;
   topContextTitle: string;
   topContextSub: string;
@@ -67,28 +67,100 @@ export interface TimelineData {
 
 const timeline = rawTimeline as unknown as TimelineData;
 
-const SPEAKER_ACCENT: Record<string, string> = {
-  zundamon: "#22c55e",
-  host_a: "#22c55e",
-  metan: "#ec4899",
-  host_b: "#ec4899",
-  Orion: "#f59e0b",
-  Lyra: "#10b981",
-  Vega: "#f43f5e",
-  Draco: "#8b5cf6",
-  Kestrel: "#eab308",
-  Cygni: "#06b6d4",
-  Sirius: "#0ea5e9",
-  Altair: "#f97316",
-};
+/**
+ * Light-Mode Editorial Broadcast Palette (60-30-10)
+ * - No pure #FFFFFF canvas glare, no pure #000000 contrast vibration
+ * - Strictly 2 restrained accents on off-white
+ * - Bottom YouTube UI safe zone (y >= 1445) uses calm dark charcoal for white UI legibility
+ */
+const PALETTE = {
+  // Base (60%)
+  canvas: "#F5F6F8",
+  card: "#FFFFFF",
+  cardTranslucent: "rgba(245, 246, 248, 0.96)",
+  surfaceSubtle: "#EBEEF3",
+  border: "rgba(17, 19, 24, 0.10)",
+  hairline: "rgba(17, 19, 24, 0.18)",
+
+  // Text / Structure (30%)
+  ink: "#111318",
+  inkMuted: "#5A6270",
+  inkInverse: "#F5F6F8",
+
+  // Accent (10%)
+  crimson: "#D92D3E",
+  cobalt: "#1D5BFF",
+
+  // Stage & YouTube Bottom UI Safe Zone
+  youtubeSafeDark: "#14161D",
+  stageBacking: "#14161D",
+} as const;
 
 const TONE_COLOR = {
-  base: "#ffffff",
-  danger: "#FF3B5C",
-  gold: "#FFD43B",
+  base: PALETTE.ink,
+  danger: PALETTE.crimson,
+  gold: PALETTE.cobalt,
 } as const;
 
 type HighlightTone = keyof typeof TONE_COLOR;
+
+const FONT_SANS = "'Noto Sans JP', 'Yu Gothic', 'Hiragino Kaku Gothic ProN', sans-serif";
+const FONT_LATIN = "'Inter', 'Noto Sans JP', sans-serif";
+
+/**
+ * Custom geometric AGL wordmark (matches public/brand/agl-logo.svg).
+ * Pure monochrome typographic mark — no motifs, no gradients, no glow.
+ */
+const AGLWordmark: React.FC<{ color?: string; height?: number }> = ({
+  color = PALETTE.ink,
+  height = 46,
+}) => {
+  const width = Math.round((height * 214) / 64);
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 214 64"
+      width={width}
+      height={height}
+      fill="none"
+      role="img"
+      aria-label="AGL"
+      style={{ display: "block", flexShrink: 0 }}
+    >
+      <path d="M2 60L28 4H41L67 60H53.5L34.5 18.5L15.5 60H2Z" fill={color} />
+      <path
+        d="M84 4H139L133.5 16H88V48H127V39H104L109 28H140V60H84L76 52V12L84 4Z"
+        fill={color}
+      />
+      <path d="M153 4H166V48H212L206.5 60H153V4Z" fill={color} />
+    </svg>
+  );
+};
+
+/**
+ * Restrained semantic speaker accent (replaces rainbow 10+ speaker colors).
+ * Commentators: charcoal / slate. Players: faction-aligned crimson or cobalt.
+ */
+function resolveSpeakerAccent(cut: TimelineCut): string {
+  if (
+    cut.speaker === "zundamon" ||
+    cut.speaker === "host_a" ||
+    cut.speaker === "metan" ||
+    cut.speaker === "host_b"
+  ) {
+    return cut.style === "hook" || cut.style === "finale" || cut.style === "twist"
+      ? PALETTE.crimson
+      : PALETTE.ink;
+  }
+  const role = cut.roleBadge || "";
+  if (role.includes("人狼") || role.includes("狂人")) {
+    return PALETTE.crimson;
+  }
+  if (role.includes("占い") || role.includes("霊媒") || role.includes("騎士") || role.includes("市民")) {
+    return PALETTE.cobalt;
+  }
+  return PALETTE.inkMuted;
+}
 
 interface StyledChunk {
   text: string;
@@ -188,11 +260,15 @@ function getActiveWordRatio(words: WordTiming[], localVoiceSec: number): {
   return { ratio: 0, active: false, isHighlightWord: false };
 }
 
-const HighlightedText: React.FC<{
+/**
+ * Clean editorial typography on light surfaces.
+ * Zero thick dark outline, zero neon text-shadow, crisp BudouX line breaks,
+ * and subtle underline accent on the currently spoken mora phrase.
+ */
+const EditorialHeadline: React.FC<{
   text: string;
   maxCharsPerLine: number;
   fontSize: number;
-  accent: string;
   words?: WordTiming[];
   localVoiceSec?: number;
   baseColor?: string;
@@ -200,10 +276,9 @@ const HighlightedText: React.FC<{
   text,
   maxCharsPerLine,
   fontSize,
-  accent,
   words,
   localVoiceSec = -1,
-  baseColor = TONE_COLOR.base,
+  baseColor = PALETTE.ink,
 }) => {
   const { chunks, totalChars } = useMemo(() => parseStyledChunks(text), [text]);
   const lines = useMemo(
@@ -212,7 +287,10 @@ const HighlightedText: React.FC<{
   );
 
   const speech = useMemo(
-    () => (words ? getActiveWordRatio(words, localVoiceSec) : { ratio: -1, active: false, isHighlightWord: false }),
+    () =>
+      words
+        ? getActiveWordRatio(words, localVoiceSec)
+        : { ratio: -1, active: false, isHighlightWord: false },
     [words, localVoiceSec]
   );
 
@@ -222,7 +300,7 @@ const HighlightedText: React.FC<{
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        gap: 4,
+        gap: 6,
         width: "100%",
       }}
     >
@@ -230,81 +308,45 @@ const HighlightedText: React.FC<{
         <div
           key={li}
           style={{
-            position: "relative",
             display: "inline-flex",
+            flexWrap: "nowrap",
             justifyContent: "center",
             alignItems: "baseline",
             whiteSpace: "nowrap",
+            fontFamily: FONT_SANS,
+            fontSize,
+            fontWeight: 900,
+            lineHeight: 1.24,
+            letterSpacing: "-0.015em",
           }}
         >
-          {/* Back Layer: Unified thick dark outline + drop shadow (zero inter-character stroke overlap!) */}
-          <div
-            aria-hidden
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              flexWrap: "nowrap",
-              justifyContent: "center",
-              alignItems: "baseline",
-              whiteSpace: "nowrap",
-              fontFamily: "'Noto Sans JP', 'Yu Gothic', 'Meiryo', sans-serif",
-              fontSize,
-              fontWeight: 900,
-              lineHeight: 1.22,
-              color: "#090A0F",
-              WebkitTextStroke: "11px #090A0F",
-              filter: `drop-shadow(0 0 3px ${accent}aa) drop-shadow(0 5px 0 rgba(7,10,18,0.98)) drop-shadow(0 10px 18px rgba(0,0,0,0.82))`,
-              pointerEvents: "none",
-              userSelect: "none",
-            }}
-          >
-            {line.map((chunk, ci) => (
-              <span key={`bg-${li}-${ci}`}>{chunk.text}</span>
-            ))}
-          </div>
-
-          {/* Front Layer: Crisp unstroked vivid fill colors + mora-synced active glow */}
-          <div
-            style={{
-              position: "relative",
-              display: "flex",
-              flexWrap: "nowrap",
-              justifyContent: "center",
-              alignItems: "baseline",
-              whiteSpace: "nowrap",
-              fontFamily: "'Noto Sans JP', 'Yu Gothic', 'Meiryo', sans-serif",
-              fontSize,
-              fontWeight: 900,
-              lineHeight: 1.22,
-            }}
-          >
-            {line.map((chunk, ci) => {
-              const cMid = (chunk.charStart + chunk.charEnd) / (2 * totalChars);
-              const isSpeakingThis =
-                speech.active &&
-                Math.abs(cMid - speech.ratio) <= Math.max(0.14, chunk.text.length / totalChars);
-              const color = chunk.tone === "base" ? baseColor : TONE_COLOR[chunk.tone];
-              return (
-                <span
-                  key={`fg-${li}-${ci}`}
-                  style={{
-                    color,
-                    WebkitTextStroke: "0px transparent",
-                    textShadow:
-                      chunk.tone !== "base"
-                        ? `0 0 12px ${color}99`
-                        : isSpeakingThis
-                        ? `0 0 14px rgba(255,255,255,0.75)`
-                        : "none",
-                    filter: isSpeakingThis ? "brightness(1.12)" : "none",
-                  }}
-                >
-                  {chunk.text}
-                </span>
-              );
-            })}
-          </div>
+          {line.map((chunk, ci) => {
+            const cMid = (chunk.charStart + chunk.charEnd) / (2 * totalChars);
+            const isSpeakingThis =
+              speech.active &&
+              Math.abs(cMid - speech.ratio) <= Math.max(0.14, chunk.text.length / totalChars);
+            const color = chunk.tone === "base" ? baseColor : TONE_COLOR[chunk.tone];
+            const underlineColor =
+              chunk.tone === "danger"
+                ? "rgba(217, 45, 62, 0.45)"
+                : chunk.tone === "gold"
+                ? "rgba(29, 91, 255, 0.45)"
+                : "rgba(17, 19, 24, 0.24)";
+            return (
+              <span
+                key={`fg-${li}-${ci}`}
+                style={{
+                  color,
+                  borderBottom: isSpeakingThis
+                    ? `3px solid ${underlineColor}`
+                    : "3px solid transparent",
+                  paddingBottom: 1,
+                }}
+              >
+                {chunk.text}
+              </span>
+            );
+          })}
         </div>
       ))}
     </div>
@@ -315,22 +357,29 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const accent = SPEAKER_ACCENT[cut.speaker] ?? "#38bdf8";
+  const accent = resolveSpeakerAccent(cut);
   const isWide = cut.layoutMode === "wide_16_9";
   const hasThought = Boolean(cut.thoughtReveal && cut.thoughtReveal.trim().length > 0);
   const isHookOrFinale = cut.style === "hook" || cut.style === "finale";
+  const isDangerPhase =
+    cut.style === "hook" ||
+    cut.style === "finale" ||
+    cut.style === "twist" ||
+    cut.phaseBadge.includes("処刑") ||
+    cut.phaseBadge.includes("決着") ||
+    cut.phaseBadge.includes("襲撃");
 
-  // Crisp entry transition effects (3-4 frame wipe / zoom-punch / flash)
+  // Crisp editorial cut transitions (zero white flashbang!)
   const transZoom =
     cut.transition === "zoom"
-      ? interpolate(frame, [0, 5], [1.11, 1.0], { extrapolateRight: "clamp" })
+      ? interpolate(frame, [0, 5], [1.09, 1.0], { extrapolateRight: "clamp" })
       : cut.transition === "flash"
-      ? interpolate(frame, [0, 4], [1.06, 1.0], { extrapolateRight: "clamp" })
+      ? interpolate(frame, [0, 4], [1.055, 1.0], { extrapolateRight: "clamp" })
       : 1.0;
 
-  const flashAlpha =
-    cut.transition === "flash"
-      ? interpolate(frame, [0, 4], [0.58, 0], { extrapolateRight: "clamp" })
+  const transSlideY =
+    cut.transition === "flash" || cut.transition === "slide"
+      ? interpolate(frame, [0, 4], [10, 0], { extrapolateRight: "clamp" })
       : 0;
 
   const wipePct =
@@ -338,52 +387,52 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
       ? interpolate(frame, [0, 4], [100, 0], { extrapolateRight: "clamp" })
       : 0;
 
-  // Continuous kinetic camera motion (eliminates stagnant frozen clips)
+  // Continuous subtle kinetic camera motion
   const motionScale = hasThought
-    ? interpolate(frame, [0, cut.durationInFrames], [1.0, 1.075], { extrapolateRight: "clamp" })
+    ? interpolate(frame, [0, cut.durationInFrames], [1.0, 1.065], { extrapolateRight: "clamp" })
     : isHookOrFinale
-    ? interpolate(frame, [0, cut.durationInFrames], [1.01, 1.065], { extrapolateRight: "clamp" })
-    : interpolate(frame, [0, cut.durationInFrames], [1.0, 1.038], { extrapolateRight: "clamp" });
+    ? interpolate(frame, [0, cut.durationInFrames], [1.01, 1.055], { extrapolateRight: "clamp" })
+    : interpolate(frame, [0, cut.durationInFrames], [1.0, 1.032], { extrapolateRight: "clamp" });
 
-  // Caption spring pop-in
+  // Editorial caption slide-in
   const capSpring = spring({
     frame,
     fps,
-    config: { damping: 14, stiffness: 260, mass: 0.65 },
+    config: { damping: 18, stiffness: 280, mass: 0.6 },
   });
-  const capScale = interpolate(capSpring, [0, 1], [0.88, 1.0]);
-  const capY = interpolate(capSpring, [0, 1], [18, 0]);
+  const capY = interpolate(capSpring, [0, 1], [14, 0]);
   const capOpacity = interpolate(frame, [0, 3], [0, 1], { extrapolateRight: "clamp" });
 
-  // Thought-reveal card spring entrance
+  // Editorial thought-card entrance
   const thoughtSpring = spring({
     frame: Math.max(0, frame - 2),
     fps,
-    config: { damping: 14, stiffness: 220, mass: 0.72 },
+    config: { damping: 18, stiffness: 240, mass: 0.65 },
   });
-  const thoughtScale = interpolate(thoughtSpring, [0, 1], [0.9, 1.0]);
-  const thoughtOpacity = interpolate(frame, [1, 6], [0, 1], { extrapolateRight: "clamp" });
+  const thoughtY = interpolate(thoughtSpring, [0, 1], [12, 0]);
+  const thoughtOpacity = interpolate(frame, [1, 5], [0, 1], { extrapolateRight: "clamp" });
 
   // Local speech time in seconds for mora-synced caption highlight
   const voiceOffsetFrames = cut.preFrames - cut.voiceLeadFrames;
   const localVoiceSec = (frame - voiceOffsetFrames) / fps;
 
-  // Speaker badge text
-  const speakerLabel =
-    cut.speaker === "zundamon" || cut.speaker === "host_a"
-      ? "ずんだもん解説"
-      : cut.speaker === "metan" || cut.speaker === "host_b"
-      ? "四国めたん分析"
-      : `${cut.speaker}${cut.roleBadge ? ` (${cut.roleBadge})` : ""}${cut.modelTag ? ` · ${cut.modelTag}` : ""}`;
+  // Clean speaker display without decorative symbols
+  const isHostA = cut.speaker === "zundamon" || cut.speaker === "host_a";
+  const isHostB = cut.speaker === "metan" || cut.speaker === "host_b";
+  const speakerName = isHostA ? "ずんだもん解説" : isHostB ? "四国めたん分析" : cut.speaker;
+  const speakerMeta =
+    !isHostA && !isHostB
+      ? [cut.roleBadge, cut.modelTag].filter(Boolean).join("　")
+      : "";
 
   // Dynamic font size to enforce <= 2 crisp lines inside maxWidth=780
   const plainHeadlineLen = cut.headline.replace(/\[\[(danger|gold):([^\]]+)\]\]/g, "$2").length;
-  const captionFontSize = plainHeadlineLen > 22 ? 44 : plainHeadlineLen > 16 ? 48 : 52;
+  const captionFontSize = plainHeadlineLen > 20 ? 42 : plainHeadlineLen > 15 ? 46 : 50;
 
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: "#070a12",
+        backgroundColor: isWide ? PALETTE.canvas : PALETTE.stageBacking,
         overflow: "hidden",
         clipPath: wipePct > 0 ? `inset(0 ${wipePct}% 0 0)` : undefined,
       }}
@@ -391,99 +440,69 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
       {/* ===================== VISUAL STAGE (MODE A vs MODE B) ===================== */}
       {isWide ? (
         <>
-          {/* Mode A Ambient Darkened Blurred Fill */}
-          <AbsoluteFill
-            style={{
-              transform: "scale(1.22)",
-              filter: "blur(28px) brightness(0.26) saturate(1.15)",
-            }}
-          >
-            <OffthreadVideo
-              src={staticFile(cut.clipSrc)}
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              muted
-            />
-          </AbsoluteFill>
-
-          {/* Subtle esports vertical vignette over ambient fill */}
-          <AbsoluteFill
-            style={{
-              background:
-                "linear-gradient(180deg, rgba(7,10,18,0.88) 0%, rgba(7,10,18,0.52) 28%, rgba(7,10,18,0.22) 55%, rgba(7,10,18,0.88) 80%, #070a12 100%)",
-            }}
-          />
-
-          {/* Mode A Persistent Upper Context Headline (y = 200..548, centered x = 540) */}
+          {/* Mode A Clean Off-White Editorial Upper Frame (y = 172..574) */}
           <div
             style={{
               position: "absolute",
-              top: 204,
+              top: 174,
               left: 0,
               right: 0,
-              height: 342,
+              height: 400,
+              backgroundColor: PALETTE.canvas,
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
-              padding: "0 68px",
-              gap: 14,
+              padding: "0 76px",
+              gap: 16,
+              transform: `translateY(${transSlideY}px)`,
             }}
           >
-            <div style={{ width: "100%", maxWidth: 920 }}>
-              <HighlightedText
+            <div style={{ width: "100%", maxWidth: 940 }}>
+              <EditorialHeadline
                 text={cut.topContextTitle}
-                maxCharsPerLine={14}
-                fontSize={46}
-                accent="#38bdf8"
+                maxCharsPerLine={17}
+                fontSize={48}
               />
             </div>
 
             {cut.topContextSub && (
               <div
                 style={{
-                  fontFamily: "'Noto Sans JP', 'Yu Gothic', sans-serif",
-                  fontSize: 27,
-                  fontWeight: 800,
-                  color: "#e2e8f0",
+                  fontFamily: FONT_SANS,
+                  fontSize: 25,
+                  fontWeight: 700,
+                  color: PALETTE.inkMuted,
                   textAlign: "center",
-                  textShadow: "0 3px 12px rgba(0,0,0,0.9)",
-                  maxWidth: 880,
+                  lineHeight: 1.4,
+                  maxWidth: 860,
                 }}
               >
                 {cut.topContextSub}
               </div>
             )}
 
-            {/* Alive Counter / CO Clash Strip */}
+            {/* Clean Editorial Status Strip (sharp 4px card, 1px hairline border) */}
             {cut.statusStrip && (
               <div
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: 10,
-                  padding: "7px 22px",
-                  borderRadius: 999,
-                  backgroundColor: "rgba(15, 23, 42, 0.88)",
-                  border: `2px solid ${accent}bb`,
-                  boxShadow: `0 0 18px ${accent}33`,
+                  gap: 12,
+                  padding: "8px 18px",
+                  borderRadius: 4,
+                  backgroundColor: PALETTE.card,
+                  border: `1px solid ${PALETTE.border}`,
+                  borderLeft: `4px solid ${isDangerPhase ? PALETTE.crimson : PALETTE.cobalt}`,
                 }}
               >
-                <div
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: "50%",
-                    backgroundColor: accent,
-                    boxShadow: `0 0 10px ${accent}`,
-                  }}
-                />
                 <span
                   style={{
-                    fontFamily: "'Noto Sans JP', 'Inter', sans-serif",
-                    fontSize: 22,
+                    fontFamily: FONT_SANS,
+                    fontSize: 21,
                     fontWeight: 800,
-                    letterSpacing: "0.04em",
-                    color: "#f8fafc",
+                    letterSpacing: "0.02em",
+                    color: PALETTE.ink,
                   }}
                 >
                   {cut.statusStrip}
@@ -501,10 +520,9 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
               width: 1080,
               height: 608,
               overflow: "hidden",
-              borderTop: `2.5px solid ${accent}cc`,
-              borderBottom: `2.5px solid ${accent}cc`,
-              boxShadow: `0 0 36px rgba(0,0,0,0.85), 0 0 24px ${accent}33`,
-              backgroundColor: "#0b101d",
+              borderTop: `1px solid ${PALETTE.hairline}`,
+              borderBottom: `1px solid ${PALETTE.hairline}`,
+              backgroundColor: PALETTE.stageBacking,
             }}
           >
             <div
@@ -522,10 +540,22 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
               />
             </div>
           </div>
+
+          {/* Mode A Light Caption Band Backdrop (y = 1182..1445) */}
+          <div
+            style={{
+              position: "absolute",
+              top: 1182,
+              left: 0,
+              right: 0,
+              height: 264,
+              backgroundColor: PALETTE.canvas,
+            }}
+          />
         </>
       ) : (
         <>
-          {/* Mode B Full-Bleed 9:16 3D Character Close-Up (character framed in y = 200..1120) */}
+          {/* Mode B Full-Bleed 9:16 3D Character Close-Up */}
           <AbsoluteFill
             style={{
               transform: `scale(${motionScale * transZoom})`,
@@ -538,105 +568,172 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
               muted
             />
           </AbsoluteFill>
-
-          {/* Subtle lower fade to guarantee caption readability without blocking character face */}
-          <div
-            style={{
-              position: "absolute",
-              left: 0,
-              right: 0,
-              top: 1060,
-              height: 410,
-              background:
-                "linear-gradient(180deg, rgba(7,10,18,0) 0%, rgba(7,10,18,0.72) 34%, rgba(7,10,18,0.96) 92%, #070a12 100%)",
-            }}
-          />
         </>
       )}
 
-      {/* Dramatic Crimson/Purple Vignette on Thought Reveal */}
-      {hasThought && (
-        <AbsoluteFill
+      {/* ===================== TOP EDITORIAL BRAND HEADER (y = 0..174) ===================== */}
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 174,
+          backgroundColor: PALETTE.canvas,
+          borderBottom: `1px solid ${PALETTE.border}`,
+          boxShadow: isWide ? "none" : "0 4px 16px rgba(17, 19, 24, 0.08)",
+          display: "flex",
+          alignItems: "flex-end",
+          justifyContent: "center",
+          padding: "76px 64px 18px",
+          zIndex: 30,
+        }}
+      >
+        <div
           style={{
-            background:
-              "radial-gradient(circle at 50% 38%, rgba(28, 8, 52, 0.14) 0%, rgba(36, 7, 46, 0.56) 72%, rgba(12, 4, 24, 0.82) 100%)",
-            pointerEvents: "none",
+            width: "100%",
+            maxWidth: 940,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 24,
           }}
-        />
-      )}
+        >
+          {/* Left: Prominent Custom AGL Wordmark + 1px Hairline + Program Name */}
+          <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
+            <AGLWordmark color={PALETTE.ink} height={46} />
+            <div
+              style={{
+                width: 1,
+                height: 36,
+                backgroundColor: PALETTE.hairline,
+              }}
+            />
+            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              <span
+                style={{
+                  fontFamily: FONT_SANS,
+                  fontSize: 21,
+                  fontWeight: 900,
+                  color: PALETTE.ink,
+                  letterSpacing: "0.02em",
+                  lineHeight: 1.15,
+                }}
+              >
+                {timeline.title}
+              </span>
+              <span
+                style={{
+                  fontFamily: FONT_SANS,
+                  fontSize: 16,
+                  fontWeight: 700,
+                  color: PALETTE.inkMuted,
+                  letterSpacing: "0.03em",
+                  lineHeight: 1.15,
+                }}
+              >
+                {timeline.seriesTag}
+              </span>
+            </div>
+          </div>
 
-      {/* ===================== THOUGHT REVEAL CARD (y = 985..1120, inside 880..1130) ===================== */}
+          {/* Right: Crisp Rectangular Phase Tag (borderRadius: 4, zero pills) */}
+          <div
+            style={{
+              backgroundColor: isDangerPhase ? PALETTE.crimson : PALETTE.ink,
+              color: PALETTE.inkInverse,
+              fontFamily: FONT_SANS,
+              fontSize: 18,
+              fontWeight: 800,
+              letterSpacing: "0.04em",
+              padding: "7px 14px",
+              borderRadius: 4,
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+            }}
+          >
+            {cut.phaseBadge}
+          </div>
+        </div>
+      </div>
+
+      {/* ===================== THOUGHT REVEAL EDITORIAL CARD (y = 975..1128) ===================== */}
       {hasThought && (
         <div
           style={{
             position: "absolute",
             left: 0,
             right: 0,
-            top: 985,
+            top: 962,
             display: "flex",
             justifyContent: "center",
             opacity: thoughtOpacity,
-            transform: `scale(${thoughtScale})`,
-            zIndex: 18,
+            transform: `translateY(${thoughtY}px)`,
+            zIndex: 22,
           }}
         >
           <div
             style={{
               width: "100%",
               maxWidth: 820,
-              background:
-                "linear-gradient(135deg, rgba(36, 10, 68, 0.95) 0%, rgba(72, 12, 54, 0.94) 100%)",
-              border: "3px solid #c084fc",
-              borderRadius: 16,
-              padding: "11px 22px 13px",
-              boxShadow:
-                "0 14px 36px rgba(0,0,0,0.75), 0 0 26px rgba(192,132,252,0.38)",
+              backgroundColor: PALETTE.cardTranslucent,
+              border: `1px solid ${PALETTE.border}`,
+              borderLeft: `4px solid ${PALETTE.crimson}`,
+              borderRadius: 6,
+              padding: "12px 22px 14px",
+              boxShadow: "0 8px 24px rgba(17, 19, 24, 0.14)",
               display: "flex",
               flexDirection: "column",
-              gap: 5,
+              gap: 6,
             }}
           >
             <div
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 10,
+                gap: 12,
               }}
             >
               <span
                 style={{
-                  backgroundColor: "#FF3B5C",
-                  color: "#ffffff",
-                  fontFamily: "'Noto Sans JP', 'Inter', sans-serif",
-                  fontSize: 16,
-                  fontWeight: 900,
-                  padding: "2px 10px",
-                  borderRadius: 6,
-                  letterSpacing: "0.06em",
+                  backgroundColor: PALETTE.crimson,
+                  color: PALETTE.inkInverse,
+                  fontFamily: FONT_SANS,
+                  fontSize: 15,
+                  fontWeight: 800,
+                  padding: "3px 9px",
+                  borderRadius: 4,
+                  letterSpacing: "0.04em",
                 }}
               >
                 非公開の思考ログ
               </span>
+              <div
+                style={{
+                  width: 1,
+                  height: 14,
+                  backgroundColor: PALETTE.hairline,
+                }}
+              />
               <span
                 style={{
-                  fontFamily: "'Inter', 'Noto Sans JP', sans-serif",
-                  fontSize: 18,
-                  fontWeight: 800,
-                  color: "#e9d5ff",
-                  letterSpacing: "0.04em",
+                  fontFamily: FONT_LATIN,
+                  fontSize: 17,
+                  fontWeight: 700,
+                  color: PALETTE.inkMuted,
+                  letterSpacing: "0.02em",
                 }}
               >
-                // {cut.thoughtSpeaker || cut.speaker}
+                {cut.thoughtSpeaker || cut.speaker}
               </span>
             </div>
             <div
               style={{
-                fontFamily: "'Noto Sans JP', 'Yu Gothic', sans-serif",
-                fontSize: 27,
-                fontWeight: 900,
-                lineHeight: 1.3,
-                color: "#ffffff",
-                textShadow: "0 2px 8px rgba(0,0,0,0.7)",
+                fontFamily: FONT_SANS,
+                fontSize: 25,
+                fontWeight: 800,
+                lineHeight: 1.35,
+                color: PALETTE.ink,
                 wordBreak: "keep-all",
               }}
             >
@@ -646,115 +743,46 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
         </div>
       )}
 
-      {/* ===================== SOLID OPAQUE TOP BRAND MASK (y = 0..165) ===================== */}
-      <div
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 178,
-          background:
-            "linear-gradient(180deg, #070a12 0%, #070a12 88%, rgba(7,10,18,0) 100%)",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "flex-start",
-          paddingTop: 76,
-          gap: 8,
-          zIndex: 30,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
-            style={{
-              width: 6,
-              height: 24,
-              borderRadius: 2,
-              backgroundColor: "#38bdf8",
-              boxShadow: "0 0 10px #38bdf8",
-            }}
-          />
-          <span
-            style={{
-              fontFamily: "'Inter', 'Noto Sans JP', sans-serif",
-              fontSize: 24,
-              fontWeight: 900,
-              letterSpacing: "0.1em",
-              color: "#ffffff",
-            }}
-          >
-            {timeline.title}
-          </span>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span
-            style={{
-              fontFamily: "'Inter', 'Noto Sans JP', sans-serif",
-              fontSize: 17,
-              fontWeight: 800,
-              color: "#090a0f",
-              backgroundColor: "#38bdf8",
-              padding: "3px 12px",
-              borderRadius: 999,
-              letterSpacing: "0.06em",
-            }}
-          >
-            {cut.phaseBadge}
-          </span>
-          <span
-            style={{
-              fontFamily: "'Noto Sans JP', 'Inter', sans-serif",
-              fontSize: 17,
-              fontWeight: 800,
-              color: "#cbd5e1",
-              backgroundColor: "rgba(30, 41, 59, 0.9)",
-              border: "1px solid rgba(148, 163, 184, 0.35)",
-              padding: "3px 12px",
-              borderRadius: 999,
-              letterSpacing: "0.04em",
-            }}
-          >
-            {timeline.seriesTag}
-          </span>
-        </div>
-      </div>
-
-      {/* ===================== OPTICAL CENTER x=540 CAPTIONS (y = 1190..1435) ===================== */}
+      {/* ===================== OPTICAL CENTER x=540 CAPTIONS (y = 1188..1435) ===================== */}
       <div
         style={{
           position: "absolute",
           left: 0,
           right: 0,
-          top: 1188,
-          height: 252,
+          top: isWide ? 1196 : 1172,
+          height: 248,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          justifyContent: "flex-start",
+          justifyContent: "center",
           opacity: capOpacity,
-          transform: `translateY(${capY}px) scale(${capScale})`,
+          transform: `translateY(${capY}px)`,
           zIndex: 25,
         }}
       >
         <div
           style={{
             width: "100%",
-            maxWidth: 780,
+            maxWidth: isWide ? 780 : 820,
+            backgroundColor: isWide ? "transparent" : PALETTE.cardTranslucent,
+            border: isWide ? "none" : `1px solid ${PALETTE.border}`,
+            borderTop: isWide ? "none" : `4px solid ${accent}`,
+            borderRadius: isWide ? 0 : 8,
+            boxShadow: isWide ? "none" : "0 8px 24px rgba(17, 19, 24, 0.14)",
+            padding: isWide ? "0" : "18px 26px 20px",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            gap: 10,
+            gap: 12,
           }}
         >
-          {/* Speaker Badge + Subline Context Tag */}
+          {/* Speaker Identity & Context Row (zero pills, 1px hairline dividers) */}
           <div
             style={{
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: 10,
+              gap: 14,
               flexWrap: "wrap",
             }}
           >
@@ -762,107 +790,112 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 9,
-                backgroundColor: "rgba(9, 10, 15, 0.94)",
-                border: `2.5px solid ${accent}`,
-                borderRadius: 999,
-                padding: cut.portraitSrc ? "4px 16px 4px 5px" : "5px 16px",
-                boxShadow: `0 6px 18px rgba(0,0,0,0.6), 0 0 12px ${accent}44`,
+                gap: 10,
+                backgroundColor: isWide ? PALETTE.card : PALETTE.surfaceSubtle,
+                border: `1px solid ${PALETTE.border}`,
+                borderLeft: `4px solid ${accent}`,
+                borderRadius: 4,
+                padding: cut.portraitSrc ? "4px 14px 4px 6px" : "5px 14px",
               }}
             >
-              {cut.portraitSrc ? (
+              {cut.portraitSrc && (
                 <Img
                   src={staticFile(cut.portraitSrc)}
                   style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: "50%",
+                    width: 28,
+                    height: 28,
+                    borderRadius: 4,
                     objectFit: "cover",
-                    border: "1.5px solid rgba(255,255,255,0.45)",
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: 11,
-                    height: 11,
-                    borderRadius: "50%",
-                    backgroundColor: accent,
-                    boxShadow: `0 0 8px ${accent}`,
+                    border: `1px solid ${PALETTE.border}`,
                   }}
                 />
               )}
               <span
                 style={{
-                  fontFamily: "'Noto Sans JP', 'Yu Gothic UI', sans-serif",
-                  fontSize: 20,
-                  fontWeight: 800,
-                  color: "#f8fafc",
-                  letterSpacing: "0.03em",
+                  fontFamily: FONT_SANS,
+                  fontSize: 19,
+                  fontWeight: 900,
+                  color: PALETTE.ink,
+                  letterSpacing: "0.02em",
                 }}
               >
-                {speakerLabel}
+                {speakerName}
               </span>
+              {speakerMeta && (
+                <>
+                  <div
+                    style={{
+                      width: 1,
+                      height: 15,
+                      backgroundColor: PALETTE.hairline,
+                    }}
+                  />
+                  <span
+                    style={{
+                      fontFamily: FONT_LATIN,
+                      fontSize: 16,
+                      fontWeight: 700,
+                      color: PALETTE.inkMuted,
+                    }}
+                  >
+                    {speakerMeta}
+                  </span>
+                </>
+              )}
             </div>
 
             {cut.subline && (
-              <div
-                style={{
-                  backgroundColor: "rgba(15, 23, 42, 0.92)",
-                  border: "1.5px solid rgba(255, 212, 59, 0.55)",
-                  borderRadius: 999,
-                  padding: "5px 14px",
-                  fontFamily: "'Noto Sans JP', sans-serif",
-                  fontSize: 18,
-                  fontWeight: 800,
-                  color: "#FFD43B",
-                  letterSpacing: "0.03em",
-                  boxShadow: "0 4px 12px rgba(0,0,0,0.45)",
-                }}
-              >
-                {cut.subline}
-              </div>
+              <>
+                <div
+                  style={{
+                    width: 1,
+                    height: 18,
+                    backgroundColor: PALETTE.hairline,
+                  }}
+                />
+                <span
+                  style={{
+                    fontFamily: FONT_SANS,
+                    fontSize: 19,
+                    fontWeight: 800,
+                    color: PALETTE.inkMuted,
+                    letterSpacing: "0.02em",
+                  }}
+                >
+                  {cut.subline}
+                </span>
+              </>
             )}
           </div>
 
-          {/* Double-Stroke BudouX Mora-Synced Caption (<= 2 lines) */}
-          <HighlightedText
+          {/* Crisp Editorial BudouX Mora-Synced Caption (<= 2 lines) */}
+          <EditorialHeadline
             text={cut.headline}
             maxCharsPerLine={12}
             fontSize={captionFontSize}
-            accent={accent}
             words={cut.words}
             localVoiceSec={localVoiceSec}
-            baseColor={cut.style === "hook" || cut.style === "finale" ? "#FFF7CC" : "#ffffff"}
+            baseColor={PALETTE.ink}
           />
         </div>
       </div>
 
-      {/* ===================== BOTTOM YOUTUBE SAFE ZONE (y >= 1450 strictly empty) ===================== */}
+      {/* ===================== BOTTOM YOUTUBE UI SAFE ZONE (y >= 1445 calm dark charcoal) ===================== */}
       <div
         style={{
           position: "absolute",
           left: 0,
           right: 0,
-          top: 1444,
+          top: isWide ? 1445 : 1420,
           bottom: 0,
-          background:
-            "linear-gradient(180deg, rgba(7,10,18,0) 0%, #070a12 7%, #070a12 100%)",
+          background: isWide
+            ? PALETTE.youtubeSafeDark
+            : `linear-gradient(180deg, rgba(20, 22, 29, 0) 0%, rgba(20, 22, 29, 0.90) 10%, ${PALETTE.youtubeSafeDark} 22%, ${PALETTE.youtubeSafeDark} 100%)`,
+          borderTop: isWide ? `1px solid ${PALETTE.hairline}` : "none",
           zIndex: 20,
           pointerEvents: "none",
         }}
       />
-
-      {/* Snappy Impact Flash Overlay */}
-      {flashAlpha > 0.01 && (
-        <AbsoluteFill
-          style={{
-            backgroundColor: `rgba(255, 255, 255, ${flashAlpha})`,
-            zIndex: 40,
-            pointerEvents: "none",
-          }}
-        />
-      )}
     </AbsoluteFill>
   );
 };
@@ -915,7 +948,7 @@ function computeBgmVolume(globalFrame: number): number {
 
 export const AGLShorts: React.FC = () => {
   return (
-    <AbsoluteFill style={{ backgroundColor: "#070a12" }}>
+    <AbsoluteFill style={{ backgroundColor: PALETTE.canvas }}>
       {/* Studio-Grade 128 BPM Esports BGM with Dynamic Ducking & Pre-Twist Silence Breaks */}
       <Audio src={staticFile(timeline.bgmSrc)} volume={computeBgmVolume} />
 

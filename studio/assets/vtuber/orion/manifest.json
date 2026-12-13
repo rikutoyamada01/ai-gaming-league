@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "id": "orion",
+  "width": 1021,
+  "height": 1024,
+  "aspect": 0.9971,
+  "pivot": {
+    "x": 0.4995,
+    "y": 0.4287
+  },
+  "body": "body.png",
+  "full": "full_neutral.png",
+  "heads": {
+    "neutral": "head_neutral.png",
+    "blink": "head_blink.png",
+    "confident": "head_confident.png",
+    "sweat": "head_sweat.png"
+  }
+}
