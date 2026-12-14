@@ -21,6 +21,24 @@ export interface WordTiming {
   highlight: boolean;
 }
 
+export interface PokerDuelistHud {
+  name: string;
+  holeCards: string[];
+  equityPct: number;
+  handRankJa: string;
+  stack: number;
+  bet: number;
+  actionLabel: string;
+  isAllIn: boolean;
+}
+
+export interface PokerHudData {
+  street: string;
+  pot: number;
+  board: string[];
+  duelists: PokerDuelistHud[];
+}
+
 export interface TimelineCut {
   id: string;
   startFrame: number;
@@ -51,6 +69,7 @@ export interface TimelineCut {
   sfxVolume: number;
   portraitSrc: string;
   words: WordTiming[];
+  pokerHud?: PokerHudData;
 }
 
 export interface TimelineData {
@@ -353,13 +372,429 @@ const EditorialHeadline: React.FC<{
   );
 };
 
+const CHAMFER_14 =
+  "polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px)";
+const CHAMFER_8 =
+  "polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px)";
+
+const SUIT_GLYPH: Record<string, string> = {
+  s: "♠",
+  h: "♥",
+  d: "♦",
+  c: "♣",
+};
+
+const PokerCardTile: React.FC<{ card: string; compact?: boolean }> = ({
+  card,
+  compact = false,
+}) => {
+  const rank = card.slice(0, -1).toUpperCase();
+  const suitKey = card.slice(-1).toLowerCase();
+  const glyph = SUIT_GLYPH[suitKey] ?? "";
+  const isRedSuit = suitKey === "h" || suitKey === "d";
+  const ink = isRedSuit ? PALETTE.crimson : PALETTE.stageBacking;
+
+  return (
+    <div
+      style={{
+        width: compact ? 52 : 62,
+        height: compact ? 68 : 82,
+        backgroundColor: PALETTE.canvas,
+        border: `1px solid ${PALETTE.hairline}`,
+        clipPath: CHAMFER_8,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 2,
+        fontFamily: FONT_LATIN,
+        fontVariantNumeric: "tabular-nums",
+        flexShrink: 0,
+      }}
+    >
+      <span
+        style={{
+          fontSize: compact ? 23 : 27,
+          fontWeight: 900,
+          lineHeight: 1,
+          color: ink,
+          letterSpacing: "-0.02em",
+        }}
+      >
+        {rank || "?"}
+      </span>
+      <span
+        style={{
+          fontSize: compact ? 18 : 21,
+          lineHeight: 1,
+          color: ink,
+        }}
+      >
+        {glyph}
+      </span>
+    </div>
+  );
+};
+
+/**
+ * Precision Chamfer Broadcast Poker HUD (AGL 2-Tone #14161D x #F5F6F8).
+ * Signal Crimson (#D92D3E) is reserved strictly for isAllIn emphasis and red card suits.
+ * Rendered inside 9:16 safe zone (y = 196..1148, well above y = 1445).
+ */
+const PokerBroadcastOverlay: React.FC<{ hud: PokerHudData }> = ({ hud }) => {
+  const d0 = hud.duelists[0];
+  const d1 = hud.duelists[1];
+  const eq0 = d0 ? Math.max(0, Math.min(100, d0.equityPct)) : 50;
+  const eq1 = d1 ? Math.max(0, Math.min(100, d1.equityPct)) : 50;
+  const eqSum = Math.max(1, eq0 + eq1);
+  const leftBarPct = (eq0 / eqSum) * 100;
+
+  return (
+    <>
+      {/* Upper Board & POT Broadcast Strip (y = 196..328) */}
+      <div
+        style={{
+          position: "absolute",
+          top: 196,
+          left: 48,
+          right: 48,
+          zIndex: 24,
+          display: "flex",
+          justifyContent: "center",
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 940,
+            clipPath: CHAMFER_14,
+            display: "flex",
+            alignItems: "stretch",
+            backgroundColor: PALETTE.canvas,
+            boxShadow: "0 10px 28px rgba(20, 22, 29, 0.28)",
+          }}
+        >
+          {/* Dark 2-Tone Left Block: Street + POT */}
+          <div
+            style={{
+              backgroundColor: PALETTE.stageBacking,
+              color: PALETTE.inkInverse,
+              padding: "16px 26px",
+              minWidth: 260,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              gap: 4,
+            }}
+          >
+            <span
+              style={{
+                fontFamily: FONT_LATIN,
+                fontSize: 15,
+                fontWeight: 800,
+                letterSpacing: "0.14em",
+                color: "rgba(245, 246, 248, 0.68)",
+                textTransform: "uppercase",
+              }}
+            >
+              {hud.street}
+            </span>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "baseline",
+                gap: 10,
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: FONT_LATIN,
+                  fontSize: 16,
+                  fontWeight: 800,
+                  letterSpacing: "0.08em",
+                  color: "rgba(245, 246, 248, 0.72)",
+                }}
+              >
+                POT
+              </span>
+              <span
+                style={{
+                  fontFamily: FONT_LATIN,
+                  fontSize: 34,
+                  fontWeight: 900,
+                  color: PALETTE.inkInverse,
+                  lineHeight: 1.05,
+                }}
+              >
+                {hud.pot.toLocaleString("en-US")}
+              </span>
+            </div>
+          </div>
+
+          {/* Light 2-Tone Right Block: 5-Card Board */}
+          <div
+            style={{
+              flex: 1,
+              backgroundColor: PALETTE.canvas,
+              padding: "14px 22px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 12,
+            }}
+          >
+            {[0, 1, 2, 3, 4].map((slotIdx) => {
+              const card = hud.board[slotIdx];
+              if (card) {
+                return <PokerCardTile key={`${card}-${slotIdx}`} card={card} />;
+              }
+              return (
+                <div
+                  key={`empty-${slotIdx}`}
+                  style={{
+                    width: 62,
+                    height: 82,
+                    backgroundColor: PALETTE.surfaceSubtle,
+                    border: `1px solid ${PALETTE.border}`,
+                    clipPath: CHAMFER_8,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: PALETTE.inkMuted,
+                    fontFamily: FONT_LATIN,
+                    fontSize: 16,
+                    fontWeight: 700,
+                    opacity: 0.45,
+                  }}
+                >
+                  —
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Lower Duelists & Equity Split Panel (y = 892..1146, safely above caption y = 1172) */}
+      <div
+        style={{
+          position: "absolute",
+          top: 892,
+          left: 48,
+          right: 48,
+          zIndex: 24,
+          display: "flex",
+          justifyContent: "center",
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 940,
+            clipPath: CHAMFER_14,
+            backgroundColor: PALETTE.canvas,
+            boxShadow: "0 12px 30px rgba(20, 22, 29, 0.30)",
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+          }}
+        >
+          {/* Dark 2-Tone Equity Split Header Band */}
+          <div
+            style={{
+              backgroundColor: PALETTE.stageBacking,
+              padding: "10px 22px 12px",
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                fontFamily: FONT_LATIN,
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 20,
+                  fontWeight: 900,
+                  color: d0?.isAllIn ? PALETTE.crimson : PALETTE.inkInverse,
+                }}
+              >
+                {d0 ? `${d0.name} ${d0.equityPct.toFixed(1)}%` : ""}
+              </span>
+              <span
+                style={{
+                  fontSize: 13,
+                  fontWeight: 800,
+                  letterSpacing: "0.14em",
+                  color: "rgba(245, 246, 248, 0.62)",
+                }}
+              >
+                WIN EQUITY
+              </span>
+              <span
+                style={{
+                  fontSize: 20,
+                  fontWeight: 900,
+                  color: d1?.isAllIn ? PALETTE.crimson : PALETTE.inkInverse,
+                }}
+              >
+                {d1 ? `${d1.equityPct.toFixed(1)}% ${d1.name}` : ""}
+              </span>
+            </div>
+
+            {/* Crisp Equity Split Bar */}
+            <div
+              style={{
+                width: "100%",
+                height: 10,
+                backgroundColor: "rgba(245, 246, 248, 0.16)",
+                display: "flex",
+                overflow: "hidden",
+              }}
+            >
+              <div
+                style={{
+                  width: `${leftBarPct}%`,
+                  height: "100%",
+                  backgroundColor: d0?.isAllIn ? PALETTE.crimson : PALETTE.canvas,
+                }}
+              />
+              <div
+                style={{
+                  flex: 1,
+                  height: "100%",
+                  backgroundColor: d1?.isAllIn ? PALETTE.crimson : PALETTE.inkMuted,
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Light 2-Tone Duelist Columns */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "stretch",
+              backgroundColor: PALETTE.canvas,
+            }}
+          >
+            {hud.duelists.slice(0, 2).map((duelist, idx) => (
+              <div
+                key={`${duelist.name}-${idx}`}
+                style={{
+                  flex: 1,
+                  padding: "14px 20px 16px",
+                  borderRight: idx === 0 ? `1px solid ${PALETTE.hairline}` : "none",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 14,
+                }}
+              >
+                {/* Hole Cards */}
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  {duelist.holeCards.slice(0, 2).map((c, cIdx) => (
+                    <PokerCardTile key={`${c}-${cIdx}`} card={c} compact />
+                  ))}
+                </div>
+
+                {/* Stats & Action */}
+                <div
+                  style={{
+                    flex: 1,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: idx === 0 ? "flex-start" : "flex-end",
+                    gap: 4,
+                    minWidth: 0,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span
+                      style={{
+                        fontFamily: FONT_LATIN,
+                        fontSize: 22,
+                        fontWeight: 900,
+                        color: PALETTE.ink,
+                        lineHeight: 1.1,
+                      }}
+                    >
+                      {duelist.name}
+                    </span>
+                    {(duelist.isAllIn || duelist.actionLabel) && (
+                      <span
+                        style={{
+                          backgroundColor: duelist.isAllIn
+                            ? PALETTE.crimson
+                            : PALETTE.stageBacking,
+                          color: PALETTE.inkInverse,
+                          fontFamily: FONT_LATIN,
+                          fontSize: 13,
+                          fontWeight: 900,
+                          letterSpacing: "0.06em",
+                          padding: "3px 8px",
+                          clipPath: CHAMFER_8,
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
+                        {duelist.isAllIn ? "ALL-IN" : duelist.actionLabel}
+                      </span>
+                    )}
+                  </div>
+
+                  <span
+                    style={{
+                      fontFamily: FONT_SANS,
+                      fontSize: 18,
+                      fontWeight: 800,
+                      color: PALETTE.ink,
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {duelist.handRankJa || "—"}
+                  </span>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      fontFamily: FONT_LATIN,
+                      fontSize: 15,
+                      fontWeight: 700,
+                      color: PALETTE.inkMuted,
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    <span>STACK {duelist.stack.toLocaleString("en-US")}</span>
+                    {duelist.bet > 0 && (
+                      <span>BET {duelist.bet.toLocaleString("en-US")}</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+};
+
 const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
   const accent = resolveSpeakerAccent(cut);
   const isWide = cut.layoutMode === "wide_16_9";
-  const hasThought = Boolean(cut.thoughtReveal && cut.thoughtReveal.trim().length > 0);
+  const hasPokerHud = Boolean(cut.pokerHud);
+  const hasThought = !hasPokerHud && Boolean(cut.thoughtReveal && cut.thoughtReveal.trim().length > 0);
   const isHookOrFinale = cut.style === "hook" || cut.style === "finale";
   const isDangerPhase =
     cut.style === "hook" ||
@@ -417,11 +852,18 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
   const localVoiceSec = (frame - voiceOffsetFrames) / fps;
 
   // Clean speaker display without decorative symbols
+  const isAnnouncer = cut.speaker === "announcer";
   const isHostA = cut.speaker === "zundamon" || cut.speaker === "host_a";
   const isHostB = cut.speaker === "metan" || cut.speaker === "host_b";
-  const speakerName = isHostA ? "ずんだもん解説" : isHostB ? "四国めたん分析" : cut.speaker;
+  const speakerName = isAnnouncer
+    ? "AGL公式実況"
+    : isHostA
+    ? "ずんだもん解説"
+    : isHostB
+    ? "四国めたん分析"
+    : cut.speaker;
   const speakerMeta =
-    !isHostA && !isHostB
+    !isAnnouncer && !isHostA && !isHostB
       ? [cut.roleBadge, cut.modelTag].filter(Boolean).join("　")
       : "";
 
@@ -533,11 +975,13 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
                 transformOrigin: "center center",
               }}
             >
-              <OffthreadVideo
-                src={staticFile(cut.clipSrc)}
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                muted
-              />
+              {cut.clipSrc ? (
+                <OffthreadVideo
+                  src={staticFile(cut.clipSrc)}
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  muted
+                />
+              ) : null}
             </div>
           </div>
 
@@ -562,11 +1006,13 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
               transformOrigin: "50% 42%",
             }}
           >
-            <OffthreadVideo
-              src={staticFile(cut.clipSrc)}
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              muted
-            />
+            {cut.clipSrc ? (
+              <OffthreadVideo
+                src={staticFile(cut.clipSrc)}
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                muted
+              />
+            ) : null}
           </AbsoluteFill>
         </>
       )}
@@ -656,6 +1102,9 @@ const CutScene: React.FC<{ cut: TimelineCut }> = ({ cut }) => {
           </div>
         </div>
       </div>
+
+      {/* ===================== POKER BROADCAST HUD OVERLAY (Precision Chamfer) ===================== */}
+      {cut.pokerHud && <PokerBroadcastOverlay hud={cut.pokerHud} />}
 
       {/* ===================== THOUGHT REVEAL EDITORIAL CARD (y = 975..1128) ===================== */}
       {hasThought && (

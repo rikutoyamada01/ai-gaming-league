@@ -137,7 +137,7 @@ class BaseSeatAvatar {
     this.agentId = spec.agent_id || spec.id || "ai";
     this.name = spec.name || this.agentId;
     this.subtitle = spec.subtitle || spec.model || "";
-    this.accentHex = spec.accentHex ?? 0x38bdf8;
+    this.accentHex = spec.accentHex ?? 0x1d5bff;
     this.accentCss = spec.accentCss || `#${this.accentHex.toString(16).padStart(6, "0")}`;
     this.stack = spec.stack ?? 10000;
     this.isAnonymous = Boolean(spec.avatarType === "anonymous" || !spec.vtuberManifestUrl);

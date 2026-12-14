@@ -107,8 +107,9 @@ def audit_match(match_path: Path) -> int:
 
     data = json.loads(match_path.read_text(encoding="utf-8"))
     meta = data.get("metadata") or {}
-    players = meta.get("players") or []
+    players = meta.get("players") or data.get("players") or []
     events = data.get("events") or []
+    is_poker = data.get("game") == "nlhe_poker"
 
     checks.append((bool(data.get("match_id")), f"match_id present: {data.get('match_id')}"))
     checks.append((len(players) >= 2, f"Player count >= 2 (actual: {len(players)})"))
@@ -117,8 +118,12 @@ def audit_match(match_path: Path) -> int:
     checks.append((len(events) >= 3, f"Events non-empty (actual: {len(events)})"))
 
     types = [e.get("event_type") for e in events]
-    checks.append(("match_start" in types, "Lifecycle contains match_start"))
-    checks.append(("match_end" in types, "Lifecycle contains match_end"))
+    if is_poker:
+        checks.append(("hand_start" in types, "Lifecycle contains hand_start"))
+        checks.append(("match_end" in types, "Lifecycle contains match_end"))
+    else:
+        checks.append(("match_start" in types, "Lifecycle contains match_start"))
+        checks.append(("match_end" in types, "Lifecycle contains match_end"))
 
     bad_actors = [
         e.get("actor_id")
@@ -127,13 +132,72 @@ def audit_match(match_path: Path) -> int:
     ]
     checks.append((len(bad_actors) == 0, f"All event actor_ids belong to registered players (unknown: {bad_actors[:3]})"))
 
-    speaks = [e for e in events if e.get("event_type") == "speak"]
-    empty_speaks = [e for e in speaks if not (e.get("public_payload") or {}).get("message", "").strip()]
-    checks.append((len(empty_speaks) == 0, f"Zero empty speak messages across {len(speaks)} utterances"))
+    if is_poker:
+        first_hand_start = next(
+            (
+                e for e in events
+                if e.get("event_type") == "hand_start"
+                and isinstance((e.get("public_payload") or {}).get("stacks"), dict)
+            ),
+            None,
+        )
+        if first_hand_start is None:
+            checks.append((False, "Chip conservation: first hand_start with stacks not found"))
+        else:
+            init_pub = first_hand_start.get("public_payload") or {}
+            initial_total_chips = sum(int(v) for v in init_pub["stacks"].values()) + int(init_pub.get("pot", 0))
+            chip_violations: list[str] = []
+            for idx, ev in enumerate(events):
+                pub = ev.get("public_payload") or {}
+                stacks = pub.get("stacks")
+                if isinstance(stacks, dict) and stacks:
+                    total = sum(int(v) for v in stacks.values()) + int(pub.get("pot", 0))
+                    if total != initial_total_chips:
+                        chip_violations.append(f"#{idx}({ev.get('event_type')}): {total}!={initial_total_chips}")
+            checks.append((
+                len(chip_violations) == 0,
+                f"Strict chip conservation == {initial_total_chips} across all stack events (violations: {chip_violations[:3] or 'none'})",
+            ))
 
-    if speaks:
-        avg_len = sum(len((e.get("public_payload") or {}).get("message", "")) for e in speaks) / len(speaks)
-        checks.append((10 <= avg_len <= 220, f"Average utterance length readable ({avg_len:.1f} chars)"))
+        eq_violations: list[str] = []
+        eq_checked = 0
+        for idx, ev in enumerate(events):
+            pub = ev.get("public_payload") or {}
+            equities = pub.get("equities")
+            if isinstance(equities, dict) and equities:
+                eq_checked += 1
+                vals = [float(v) for v in equities.values()]
+                out_of_range = [v for v in vals if v < 0.0 or v > 100.0]
+                eq_sum = sum(vals)
+                if out_of_range or abs(eq_sum - 100.0) > 0.5:
+                    eq_violations.append(f"#{idx}({ev.get('event_type')}): sum={eq_sum:.2f}")
+        checks.append((
+            len(eq_violations) == 0,
+            f"Equities in [0, 100] and sum within 100.0 ± 0.5 across {eq_checked} events (violations: {eq_violations[:3] or 'none'})",
+        ))
+
+        valid_actions = {"fold", "check", "call", "bet", "raise", "all_in"}
+        action_events = [e for e in events if e.get("event_type") == "player_action"]
+        bad_actions: list[str] = []
+        for idx, ev in enumerate(action_events):
+            pub = ev.get("public_payload") or {}
+            act = pub.get("action")
+            amt = pub.get("amount")
+            amt_ok = isinstance(amt, (int, float)) and not isinstance(amt, bool) and amt >= 0
+            if act not in valid_actions or not amt_ok:
+                bad_actions.append(f"#{idx}: action={act!r}, amount={amt!r}")
+        checks.append((
+            len(bad_actions) == 0,
+            f"All {len(action_events)} player_action events legal with amount >= 0 (violations: {bad_actions[:3] or 'none'})",
+        ))
+    else:
+        speaks = [e for e in events if e.get("event_type") == "speak"]
+        empty_speaks = [e for e in speaks if not (e.get("public_payload") or {}).get("message", "").strip()]
+        checks.append((len(empty_speaks) == 0, f"Zero empty speak messages across {len(speaks)} utterances"))
+
+        if speaks:
+            avg_len = sum(len((e.get("public_payload") or {}).get("message", "")) for e in speaks) / len(speaks)
+            checks.append((10 <= avg_len <= 220, f"Average utterance length readable ({avg_len:.1f} chars)"))
 
     return _report(f"MATCH ({match_path.name})", checks)
 
@@ -198,13 +262,16 @@ def audit_design() -> int:
         REPO_ROOT / "studio" / "tools" / "avatar_inspector.html",
         REPO_ROOT / "src" / "agl" / "broadcast" / "replay_viewer.py",
         REPO_ROOT / "studio" / "js" / "arena" / "arena_core.js",
+        REPO_ROOT / "studio" / "js" / "arena" / "arena_app.js",
         REPO_ROOT / "studio" / "js" / "arena" / "poker_table.js",
         REPO_ROOT / "studio" / "js" / "arena" / "seat_avatar.js",
+        REPO_ROOT / "video-editor" / "src" / "AGLShorts.tsx",
     ]
     banned_patterns = [
         ("border-left accent bar", re.compile(r"border-left\s*:\s*[3-9]px\s+solid", re.I)),
         ("cyber void #050810/#0b0e14", re.compile(r"#050810|#0b0e14", re.I)),
-        ("purple slop #7c3aed/#818cf8", re.compile(r"#7c3aed|#818cf8", re.I)),
+        ("cyan neon slop #38bdf8/0x38bdf8/0x0ea5e9", re.compile(r"#38bdf8|0x38bdf8|0x0ea5e9", re.I)),
+        ("purple slop #7c3aed/#818cf8/0x818cf8", re.compile(r"#7c3aed|#818cf8|0x818cf8", re.I)),
         ("999px pill spam", re.compile(r"border-radius\s*:\s*999px", re.I)),
         ("cheesy MATCH END stamp", re.compile(r"MATCH END")),
         ("NO-LIMIT English stamp", re.compile(r"NO-LIMIT TEXAS HOLD")),

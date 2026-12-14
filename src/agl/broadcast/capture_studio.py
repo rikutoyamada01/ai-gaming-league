@@ -1,4 +1,4 @@
-﻿"""Capture hybrid Mode A (16:9 1920x1080) and Mode B (9:16 1080x1920) 3D studio clips.
+"""Capture hybrid Mode A (16:9 1920x1080) and Mode B (9:16 1080x1920) 3D studio clips.
 
 Drives ``http://127.0.0.1:<port>/studio/?mode=3d`` deterministically via ``window.aglStudio``
 with a manual 30fps simulation clock so every clip is crisp H.264 yuv420p with dense keyframes

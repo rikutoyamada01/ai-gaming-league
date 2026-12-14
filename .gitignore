@@ -23,6 +23,11 @@ video-editor/node_modules/
 video-editor/public/media/
 video-editor/out/
 
+# Raw/intermediate giant PNGs & regenerable uncompressed BGM WAVs
+studio/assets/vtuber/*/parts/
+studio/assets/vtuber/*/raw/
+video-editor/public/audio/bgm/*.wav
+
 # OS / IDE
 .DS_Store
 Thumbs.db

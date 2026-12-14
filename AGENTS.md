@@ -5,6 +5,7 @@ AI Gaming League (AGL) リポジトリで作業するすべてのAIエージェ�
 ## 必読の正本ドキュメント
 変更に着手する前に、対象領域に応じて以下を参照すること（**Swarmワーカーは親ブリーフ記載の抜粋・契約を優先し、担当外ドキュメントの全文再読を避けること**）。
 
+- **マスター方針・全改修仕様・ロードマップ（最上位正本）**: [docs/MASTER_PLAN_AND_REFACTOR_SPEC.md](docs/MASTER_PLAN_AND_REFACTOR_SPEC.md)
 - **デザイン全般（HTML / 3Dスタジオ / ポーカー / 人狼 / Shorts / UI）**: [DESIGN.md](DESIGN.md)
 - **品質安定・パラメーター設計・QAゲート**: [docs/QUALITY_STANDARDS.md](docs/QUALITY_STANDARDS.md)
 - **アーキテクチャ・権限境界・Phase 0方針**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)

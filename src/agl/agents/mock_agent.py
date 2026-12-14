@@ -20,6 +20,9 @@ class MockAgent(BaseAgent):
     def act(self, observation: dict[str, Any], tools: list[ToolSpec]) -> AgentResponse:
         t0 = time.perf_counter()
         tool = tools[0]
+        if tool.name == "poker_action":
+            return self._act_poker(observation, tool, t0)
+
         me = observation["you"]
         role = me["role"]
         day = observation["day"]
@@ -143,6 +146,176 @@ class MockAgent(BaseAgent):
             action_args=args,
             thought=thought,
             telemetry={"provider": "mock", "model": self.profile.model, "latency_ms": latency_ms, "tokens": 0},
+        )
+
+    def _act_poker(
+        self,
+        observation: dict[str, Any],
+        tool: ToolSpec,
+        t0: float,
+    ) -> AgentResponse:
+        me = observation["you"]
+        legal = list(
+            observation.get("legal_actions")
+            or tool.parameters["properties"]["action"]["enum"]
+        )
+        strength = float(me.get("hand_strength", 0.45))
+        pot_odds = float(me.get("pot_odds", 0.0))
+        to_call = int(me.get("to_call", 0))
+        stack = int(me.get("stack", 0))
+        committed = int(me.get("committed", 0))
+        pot = int(observation.get("pot", 0))
+        current_bet = int(observation.get("current_bet", 0))
+        min_raise = int(observation.get("min_raise_to", 0))
+        max_raise = int(observation.get("max_raise_to", committed + stack))
+        street = str(observation.get("street", "PREFLOP"))
+        hand_rank = str(me.get("hand_rank_ja", "") or "ハンド")
+        bb = int(observation.get("blinds", {}).get("big_blind", 200))
+
+        # Slight persona-driven aggression offset
+        agg = max(-0.08, min(0.12, (self.profile.temperature - 0.78) * 0.6))
+        eff = strength + agg + self._rng.uniform(-0.07, 0.07)
+
+        def _sized_bet(pot_frac: float) -> int:
+            raw = max(current_bet, committed) + int(max(pot, bb * 2) * pot_frac)
+            rounded = int(round(raw / 50.0) * 50)
+            return max(min_raise, min(rounded, max_raise))
+
+        action = legal[0]
+        amount = 0
+        reasoning = ""
+
+        if to_call == 0:
+            open_act = "bet" if "bet" in legal else ("raise" if "raise" in legal else None)
+            if eff >= 0.76 and (open_act or "all_in" in legal):
+                if (
+                    "all_in" in legal
+                    and street in ("TURN", "RIVER")
+                    and (stack <= max(pot * 1.2, bb * 4) or self._rng.random() < 0.28)
+                ):
+                    action = "all_in"
+                    amount = max_raise
+                    reasoning = f"{hand_rank}で最大バリューを狙いオールインで勝負を決める。"
+                elif open_act:
+                    action = open_act
+                    amount = _sized_bet(self._rng.uniform(0.55, 0.85))
+                    reasoning = f"{hand_rank}の強いレンジで主導権を握りバリューベット。"
+                else:
+                    action = "all_in"
+                    amount = max_raise
+                    reasoning = f"{hand_rank}でショートスタックをオールイン投入。"
+            elif eff >= 0.54 and open_act and self._rng.random() < 0.65:
+                action = open_act
+                amount = _sized_bet(self._rng.uniform(0.45, 0.65))
+                reasoning = f"{hand_rank}でポットを取りに行く標準的なバリューベット。"
+            elif (open_act or "all_in" in legal) and self._rng.random() < (0.20 + max(0.0, agg)):
+                if "all_in" in legal and street == "RIVER" and self._rng.random() < 0.18:
+                    action = "all_in"
+                    amount = max_raise
+                    reasoning = "リバーで相手のチェックレンジへ圧をかけるブラフオールイン。"
+                elif open_act:
+                    action = open_act
+                    amount = _sized_bet(self._rng.uniform(0.50, 0.75))
+                    reasoning = "ボードの主導権を奪うためブラフ・セミブラフで仕掛ける。"
+                else:
+                    action = "check" if "check" in legal else legal[0]
+                    reasoning = "リスクを抑えてチェックで様子を見る。"
+            else:
+                action = "check" if "check" in legal else legal[0]
+                reasoning = f"{hand_rank}のためポットコントロール重視でチェック。"
+        else:
+            # Facing a bet/raise
+            if eff >= 0.78:
+                if (
+                    "all_in" in legal
+                    and (
+                        street in ("TURN", "RIVER")
+                        or stack <= max(pot * 1.35, bb * 5)
+                        or self._rng.random() < 0.30
+                    )
+                ):
+                    action = "all_in"
+                    amount = max_raise
+                    reasoning = f"{hand_rank}の強ハンドで相手のベットにオールインで返す。"
+                elif "raise" in legal and self._rng.random() < 0.72:
+                    action = "raise"
+                    amount = _sized_bet(self._rng.uniform(0.65, 0.95))
+                    reasoning = f"{hand_rank}の優位を活かして強気のレイズで主導権を奪う。"
+                elif "call" in legal:
+                    action = "call"
+                    amount = to_call
+                    reasoning = f"{hand_rank}をスロープレイ気味にコールして次ストリートへ。"
+                else:
+                    action = "all_in" if "all_in" in legal else legal[0]
+                    amount = max_raise if action == "all_in" else 0
+                    reasoning = f"{hand_rank}でオールインコール。"
+            elif eff >= max(pot_odds + 0.07, 0.48):
+                if "raise" in legal and eff >= 0.66 and self._rng.random() < 0.35:
+                    action = "raise"
+                    amount = _sized_bet(self._rng.uniform(0.55, 0.80))
+                    reasoning = f"{hand_rank}で相手にプレッシャーをかけるバリュー寄りレイズ。"
+                elif "call" in legal:
+                    action = "call"
+                    amount = to_call
+                    reasoning = f"ポットオッズ({pot_odds*100:.0f}%)に見合うため{hand_rank}でコール。"
+                elif "all_in" in legal and eff >= pot_odds + 0.04:
+                    action = "all_in"
+                    amount = max_raise
+                    reasoning = f"オッズと{hand_rank}の勝率からオールインコールを選択。"
+                else:
+                    action = "fold" if "fold" in legal else legal[0]
+                    reasoning = "リスク対比で分が悪くフォールド。"
+            elif (
+                "call" in legal
+                and eff >= pot_odds - 0.03
+                and to_call <= max(int(pot * 0.75), bb * 2)
+            ):
+                action = "call"
+                amount = to_call
+                reasoning = f"オッズが許容範囲内のため{hand_rank}でディフェンスコール。"
+            elif self._rng.random() < (0.09 + max(0.0, agg * 0.5)):
+                if "raise" in legal and max_raise > min_raise:
+                    action = "raise"
+                    amount = _sized_bet(self._rng.uniform(0.50, 0.75))
+                    reasoning = "相手の継続ベットを降ろすカウンターブラフのレイズ。"
+                elif "all_in" in legal and street == "RIVER" and self._rng.random() < 0.25:
+                    action = "all_in"
+                    amount = max_raise
+                    reasoning = "リバーで相手のレンジ上限を突く大胆なブラフオールイン。"
+                else:
+                    action = "fold" if "fold" in legal else legal[0]
+                    reasoning = "期待値が見合わず無理をせずフォールド。"
+            else:
+                action = "fold" if "fold" in legal else legal[0]
+                reasoning = f"オッズ({pot_odds*100:.0f}%)に対して厳しく{hand_rank}をフォールド。"
+
+        # Guarantee chosen action is strictly legal
+        if action not in legal:
+            action = "check" if "check" in legal else ("call" if "call" in legal else legal[0])
+            amount = to_call if action == "call" else (max_raise if action == "all_in" else 0)
+        if action in ("bet", "raise") and amount >= max_raise and "all_in" in legal:
+            action = "all_in"
+            amount = max_raise
+
+        args: dict[str, Any] = {"action": action, "reasoning": reasoning}
+        if action in ("bet", "raise"):
+            args["amount"] = int(max(min_raise, min(amount, max_raise)))
+        elif action == "all_in":
+            args["amount"] = max_raise
+        else:
+            args["amount"] = 0
+
+        latency_ms = round((time.perf_counter() - t0) * 1000, 2)
+        return AgentResponse(
+            tool_name=tool.name,
+            action_args=args,
+            thought=reasoning,
+            telemetry={
+                "provider": "mock",
+                "model": self.profile.model,
+                "latency_ms": latency_ms,
+                "tokens": 0,
+            },
         )
 
     def _pick_suspect(self, role: str, candidates: list[str], priv: dict[str, Any]) -> str:

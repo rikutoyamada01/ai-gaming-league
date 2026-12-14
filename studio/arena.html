@@ -52,9 +52,11 @@
   }
   body.rec-mode .toolbar,
   body.rec-mode .hud-top,
+  body.rec-mode .duel-scorebug,
   body.rec-mode .broadcast-dock,
   body.rec-mode .cutin-wrap,
   body.hud-off .hud-top,
+  body.hud-off .duel-scorebug,
   body.hud-off .broadcast-dock,
   body.hud-off .cutin-wrap {
     display: none !important;
@@ -147,7 +149,8 @@
     max-height: none;
     border: none;
   }
-  .viewport.shorts {
+  .viewport.shorts,
+  .viewport.ratio-9-16 {
     width: auto;
     height: 100%;
     max-height: 860px;
@@ -320,6 +323,322 @@
     line-height: 1.5;
     color: var(--agl-ink);
   }
+
+  /* =====================================================================
+     AGL Signature: Precision Chamfer 2-Player Poker Scorebug
+     ===================================================================== */
+  .duel-scorebug {
+    position: absolute;
+    left: 50%;
+    bottom: 78px;
+    transform: translateX(-50%);
+    width: min(820px, calc(100% - 40px));
+    pointer-events: none;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .duel-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .duel-slot {
+    display: flex;
+    align-items: stretch;
+    background: var(--agl-canvas);
+    color: var(--agl-ink);
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    transition: opacity 0.16s ease;
+  }
+  .duel-slot.is-folded {
+    opacity: 0.56;
+  }
+  .duel-slot-dark {
+    background: var(--agl-stage-dark);
+    color: #F5F6F8;
+    padding: 7px 14px 7px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 128px;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .duel-slot.is-actor .duel-slot-dark {
+    background: #1C202B;
+  }
+  .duel-name-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .duel-accent-dot {
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    background: var(--agl-cobalt);
+  }
+  .duel-name {
+    font-family: "Inter", "Noto Sans JP", sans-serif;
+    font-weight: 900;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 112px;
+  }
+  .duel-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: "Inter", sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #CBD5E1;
+  }
+  .duel-bet {
+    color: #F5F6F8;
+    background: rgba(255, 255, 255, 0.12);
+    padding: 1px 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+  .duel-bet.is-allin {
+    background: var(--agl-crimson);
+    color: #FFFFFF;
+  }
+  .duel-bet:empty {
+    display: none;
+  }
+  .duel-slot-light {
+    flex: 1;
+    background: rgba(245, 246, 248, 0.96);
+    padding: 6px 16px 6px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+  .duel-cards {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .hud-card {
+    width: 34px;
+    height: 44px;
+    background: #FFFFFF;
+    border: 1px solid rgba(17, 19, 24, 0.24);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    font-family: "Inter", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .hud-card.suit-red {
+    color: var(--agl-crimson);
+  }
+  .hud-card.suit-dark {
+    color: var(--agl-ink);
+  }
+  .hud-card.card-back {
+    background: var(--agl-stage-dark);
+    color: #9CA3AF;
+    border-color: #2A2F3D;
+    font-size: 13px;
+    font-weight: 900;
+  }
+  .hud-card-rank {
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: -0.03em;
+  }
+  .hud-card-suit {
+    font-size: 13px;
+    margin-top: 1px;
+  }
+  .duel-rank {
+    flex: 1;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--agl-ink);
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Shared 2-Color Split Equity Bar */
+  .equity-strip {
+    display: flex;
+    align-items: stretch;
+    background: var(--agl-stage-dark);
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    height: 24px;
+  }
+  .equity-val {
+    font-family: "Inter", sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: #F5F6F8;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    min-width: 68px;
+    flex-shrink: 0;
+  }
+  .equity-val.right {
+    justify-content: flex-end;
+  }
+  .equity-bar-track {
+    flex: 1;
+    display: flex;
+    align-items: stretch;
+    background: #222633;
+    overflow: hidden;
+  }
+  .equity-bar-fill {
+    height: 100%;
+    transition: width 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .equity-bar-fill.left {
+    background: var(--agl-cobalt);
+  }
+  .equity-bar-fill.right {
+    background: var(--agl-crimson);
+  }
+
+  /* =====================================================================
+     9:16 YouTube Shorts Safe-Zone Responsive Layout
+     ===================================================================== */
+  .viewport.shorts .hud-top,
+  .viewport.ratio-9-16 .hud-top {
+    top: 14px;
+    left: 12px;
+    right: 12px;
+    gap: 6px;
+  }
+  .viewport.shorts .street-badge,
+  .viewport.ratio-9-16 .street-badge {
+    font-size: 10px;
+    padding: 6px 10px;
+  }
+  .viewport.shorts .hand-info,
+  .viewport.ratio-9-16 .hand-info {
+    font-size: 10.5px;
+    padding: 6px 14px 6px 8px;
+  }
+  .viewport.shorts .pot-label,
+  .viewport.ratio-9-16 .pot-label {
+    font-size: 9.5px;
+    padding: 6px 8px 6px 14px;
+  }
+  .viewport.shorts .pot-hud,
+  .viewport.ratio-9-16 .pot-hud {
+    font-size: 13px;
+    padding: 5px 10px;
+  }
+  .viewport.shorts .step-counter,
+  .viewport.ratio-9-16 .step-counter {
+    font-size: 10.5px;
+    padding: 6px 9px;
+  }
+  .viewport.shorts .cutin-wrap,
+  .viewport.ratio-9-16 .cutin-wrap {
+    top: 54px;
+  }
+  .viewport.shorts .cutin-bar,
+  .viewport.ratio-9-16 .cutin-bar {
+    font-size: 15px;
+    padding: 7px 24px;
+  }
+  .viewport.shorts .duel-scorebug,
+  .viewport.ratio-9-16 .duel-scorebug {
+    width: calc(100% - 24px);
+    bottom: 92px;
+  }
+  .viewport.shorts .duel-row,
+  .viewport.ratio-9-16 .duel-row {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .viewport.shorts .duel-slot-dark,
+  .viewport.ratio-9-16 .duel-slot-dark {
+    min-width: 112px;
+    padding: 5px 10px 5px 14px;
+  }
+  .viewport.shorts .duel-name,
+  .viewport.ratio-9-16 .duel-name {
+    font-size: 11.5px;
+    max-width: 94px;
+  }
+  .viewport.shorts .duel-meta,
+  .viewport.ratio-9-16 .duel-meta {
+    font-size: 10.5px;
+    gap: 5px;
+  }
+  .viewport.shorts .duel-slot-light,
+  .viewport.ratio-9-16 .duel-slot-light {
+    padding: 4px 12px 4px 8px;
+    gap: 6px;
+  }
+  .viewport.shorts .hud-card,
+  .viewport.ratio-9-16 .hud-card {
+    width: 28px;
+    height: 36px;
+  }
+  .viewport.shorts .hud-card-rank,
+  .viewport.ratio-9-16 .hud-card-rank {
+    font-size: 13px;
+  }
+  .viewport.shorts .hud-card-suit,
+  .viewport.ratio-9-16 .hud-card-suit {
+    font-size: 11px;
+  }
+  .viewport.shorts .duel-rank,
+  .viewport.ratio-9-16 .duel-rank {
+    font-size: 11px;
+  }
+  .viewport.shorts .equity-strip,
+  .viewport.ratio-9-16 .equity-strip {
+    height: 22px;
+  }
+  .viewport.shorts .equity-val,
+  .viewport.ratio-9-16 .equity-val {
+    font-size: 11px;
+    padding: 0 10px;
+    min-width: 56px;
+  }
+  .viewport.shorts .broadcast-dock,
+  .viewport.ratio-9-16 .broadcast-dock {
+    width: calc(100% - 24px);
+    bottom: 14px;
+  }
+  .viewport.shorts .lower-third-tag,
+  .viewport.ratio-9-16 .lower-third-tag {
+    font-size: 10px;
+    padding: 9px 12px;
+  }
+  .viewport.shorts .lower-third-body,
+  .viewport.ratio-9-16 .lower-third-body {
+    padding: 8px 16px 8px 12px;
+  }
+  .viewport.shorts .commentary-text,
+  .viewport.ratio-9-16 .commentary-text {
+    font-size: 12px;
+    line-height: 1.4;
+  }
 </style>
 </head>
 <body>
@@ -365,6 +684,53 @@
 
       <div class="cutin-wrap" id="cutinWrap">
         <div class="cutin-bar gold" id="cutinBar">オールイン</div>
+      </div>
+
+      <div class="duel-scorebug" id="duelScorebug">
+        <div class="duel-row">
+          <div class="duel-slot" id="duelSlot0">
+            <div class="duel-slot-dark">
+              <div class="duel-name-line">
+                <span class="duel-accent-dot" id="duelDot0"></span>
+                <span class="duel-name" id="duelName0">—</span>
+              </div>
+              <div class="duel-meta">
+                <span class="duel-stack" id="duelStack0">0</span>
+                <span class="duel-bet" id="duelBet0"></span>
+              </div>
+            </div>
+            <div class="duel-slot-light">
+              <div class="duel-cards" id="duelCards0"></div>
+              <div class="duel-rank" id="duelRank0">—</div>
+            </div>
+          </div>
+
+          <div class="duel-slot" id="duelSlot1">
+            <div class="duel-slot-dark">
+              <div class="duel-name-line">
+                <span class="duel-accent-dot" id="duelDot1"></span>
+                <span class="duel-name" id="duelName1">—</span>
+              </div>
+              <div class="duel-meta">
+                <span class="duel-stack" id="duelStack1">0</span>
+                <span class="duel-bet" id="duelBet1"></span>
+              </div>
+            </div>
+            <div class="duel-slot-light">
+              <div class="duel-cards" id="duelCards1"></div>
+              <div class="duel-rank" id="duelRank1">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="equity-strip" id="equityStrip">
+          <div class="equity-val left" id="equityVal0">50.0%</div>
+          <div class="equity-bar-track">
+            <div class="equity-bar-fill left" id="equityFill0" style="width: 50%"></div>
+            <div class="equity-bar-fill right" id="equityFill1" style="width: 50%"></div>
+          </div>
+          <div class="equity-val right" id="equityVal1">50.0%</div>
+        </div>
       </div>
 
       <div class="broadcast-dock">

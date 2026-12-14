@@ -287,7 +287,8 @@ export class PokerTablePlugin {
     this._seatLayout = [];
     this._boardMeshes = [];
     this._potAmount = 0;
-    this._ledTargetHex = 0x0ea5e9;
+    this._ledTargetHex = 0x1e222b;
+    this._ledTargetIntensity = 0.0;
 
     this._buildTableMesh();
     this._buildDealerButton();
@@ -343,12 +344,13 @@ export class PokerTablePlugin {
     innerTrim.position.y = 0.035;
     this.group.add(innerTrim);
 
-    // Glowing esports LED strip tucked under the rail
+    // Matte dark-metal under-rail trim (illuminates only on dramatic moods)
     this.ledMat = new THREE.MeshStandardMaterial({
-      color: 0x0ea5e9,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 1.4,
-      roughness: 0.2,
+      color: 0x1e222b,
+      emissive: 0x1e222b,
+      emissiveIntensity: 0.0,
+      roughness: 0.45,
+      metalness: 0.65,
     });
     const ledStrip = new THREE.Mesh(new THREE.TorusGeometry(this.rx + 0.31, 0.028, 10, 84), this.ledMat);
     ledStrip.rotation.x = Math.PI / 2;
@@ -425,10 +427,17 @@ export class PokerTablePlugin {
   }
 
   setMood(mode) {
-    if (mode === "all_in") this._ledTargetHex = 0xf43f5e;
-    else if (mode === "showdown" || mode === "winner") this._ledTargetHex = 0xfbbf24;
-    else if (mode === "tension") this._ledTargetHex = 0x818cf8;
-    else this._ledTargetHex = 0x0ea5e9;
+    if (mode === "all_in") {
+      this._ledTargetHex = 0xd92d3e;
+      this._ledTargetIntensity = 0.75;
+    } else if (mode === "showdown" || mode === "winner") {
+      this._ledTargetHex = 0xc89b3c;
+      this._ledTargetIntensity = 0.45;
+    } else {
+      // standard / tension / default -> matte dark-metal neutral
+      this._ledTargetHex = 0x1e222b;
+      this._ledTargetIntensity = 0.0;
+    }
   }
 
   setDealerSeat(seatIndex) {
@@ -532,11 +541,12 @@ export class PokerTablePlugin {
     }
   }
 
-  update(dt, elapsed) {
+  update(dt, _elapsed) {
+    const k = Math.min(1, dt * 6);
     const targetColor = new THREE.Color(this._ledTargetHex);
-    this.ledMat.color.lerp(targetColor, Math.min(1, dt * 6));
+    this.ledMat.color.lerp(targetColor, k);
     this.ledMat.emissive.copy(this.ledMat.color);
-    this.ledMat.emissiveIntensity = 1.2 + Math.sin(elapsed * 3.5) * 0.25;
+    this.ledMat.emissiveIntensity += (this._ledTargetIntensity - this.ledMat.emissiveIntensity) * k;
   }
 
   dispose() {

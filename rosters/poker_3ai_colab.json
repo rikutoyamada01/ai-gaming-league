@@ -1,0 +1,32 @@
+[
+  {
+    "agent_id": "gemma",
+    "name": "Gemma",
+    "model": "gemma3:4b",
+    "provider": "ollama",
+    "avatar_color": "#1D5BFF",
+    "temperature": 0.70,
+    "persona": "堅実な確率重視プレイヤー",
+    "strategy_prompt": "ポットオッズとハンド強度を重視し、無謀なブラフを避けて強いハンドで着実にバリューを取る堅実派。"
+  },
+  {
+    "agent_id": "mistral",
+    "name": "Mistral",
+    "model": "mistral:7b",
+    "provider": "ollama",
+    "avatar_color": "#D92D3E",
+    "temperature": 0.82,
+    "persona": "攻撃的なプレッシャー型",
+    "strategy_prompt": "ポジションを活かした積極的なレイズやセミブラフを織り交ぜ、相手にタフな判断を迫るやや攻撃的なスタイル。"
+  },
+  {
+    "agent_id": "qwen",
+    "name": "Qwen",
+    "model": "qwen3:8b",
+    "provider": "ollama",
+    "avatar_color": "#10B981",
+    "temperature": 0.75,
+    "persona": "冷静なレンジ読みカウンター型",
+    "strategy_prompt": "相手のベットサイズとアクション履歴からレンジを推測し、コール止めやカウンターレイズで罠を仕掛ける冷静な分析派。"
+  }
+]

@@ -5,9 +5,19 @@ description = "AI Gaming League (AGL) — Autonomous AI Esports Engine & Broadca
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+broadcast = ["Pillow>=10.0", "numpy>=1.26", "scipy>=1.11", "edge-tts>=6.1"]
+studio = ["playwright>=1.40", "Pillow>=10.0", "numpy>=1.26"]
+dev = ["pytest>=8.0"]
+all = ["ai-gaming-league[broadcast,studio,dev]"]
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

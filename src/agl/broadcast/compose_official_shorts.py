@@ -13,6 +13,7 @@ Zero math.sin() buzzers:
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -24,12 +25,21 @@ from typing import Any
 
 from agl.broadcast.audio_studio import DEFAULT_AUDIO_ROOT, SAMPLE_RATE, ensure_studio_audio_assets
 
-VOICEVOX_URL = "http://127.0.0.1:50021"
+VOICEVOX_URL = os.environ.get("AGL_TTS_URL", "http://127.0.0.1:50021")
+AIVIS_SPEAKER = os.environ.get("AGL_AIVIS_SPEAKER", "Anneli")
 W, H = 1080, 1920
 FPS = 30
 
-# Speaker -> emotion -> ordered list of (VOICEVOX character name, style name)
+# Speaker -> emotion -> ordered list of (VOICEVOX / AivisSpeech character name, style name)
 EMOTION_CAST: dict[str, dict[str, list[tuple[str, str]]]] = {
+    "announcer": {
+        "normal": [(AIVIS_SPEAKER, "ノーマル")],
+        "tsuntsun": [(AIVIS_SPEAKER, "ハイテンション"), (AIVIS_SPEAKER, "ノーマル")],
+        "excited": [(AIVIS_SPEAKER, "ハイテンション"), (AIVIS_SPEAKER, "ノーマル")],
+        "shocked": [(AIVIS_SPEAKER, "驚き"), (AIVIS_SPEAKER, "ノーマル")],
+        "whisper": [(AIVIS_SPEAKER, "落ち着き"), (AIVIS_SPEAKER, "ノーマル")],
+        "sad": [(AIVIS_SPEAKER, "悲しみ"), (AIVIS_SPEAKER, "ノーマル")],
+    },
     "zundamon": {
         "normal": [("ずんだもん", "ノーマル"), ("ずんだもん", "あまあま")],
         "tsuntsun": [("ずんだもん", "ツンツン"), ("ずんだもん", "ノーマル")],
@@ -165,12 +175,14 @@ def resolve_voicevox_speakers(base_url: str = VOICEVOX_URL) -> dict[str, dict[st
         speakers = json.loads(resp.read().decode("utf-8"))
 
     lookup: dict[tuple[str, str], int] = {}
+    first_by_name: dict[str, int] = {}
     fallback_ids: list[int] = []
     for sp in speakers:
         name = sp.get("name", "")
         for st in sp.get("styles", []):
             sid = int(st["id"])
             lookup[(name, st.get("name", ""))] = sid
+            first_by_name.setdefault(name, sid)
             fallback_ids.append(sid)
 
     if not fallback_ids:
@@ -179,13 +191,18 @@ def resolve_voicevox_speakers(base_url: str = VOICEVOX_URL) -> dict[str, dict[st
     resolved: dict[str, dict[str, int]] = {}
     for role_idx, (role, emotions) in enumerate(EMOTION_CAST.items()):
         role_map: dict[str, int] = {}
-        default_sid = fallback_ids[role_idx % len(fallback_ids)]
+        default_sid = fallback_ids[0] if role == "announcer" else fallback_ids[role_idx % len(fallback_ids)]
         for emo, prefs in emotions.items():
             found = None
             for nm, style in prefs:
                 if (nm, style) in lookup:
                     found = lookup[(nm, style)]
                     break
+            if found is None:
+                for nm, _style in prefs:
+                    if nm in first_by_name:
+                        found = first_by_name[nm]
+                        break
             if found is None:
                 found = role_map.get("normal", default_sid)
             role_map[emo] = found
@@ -206,7 +223,12 @@ def pick_speaker_id(
     emotion: str = "normal",
 ) -> int:
     canonical = SPEAKER_ALIASES.get(speaker, speaker)
-    emo_map = speakers.get(canonical) or speakers.get("zundamon") or next(iter(speakers.values()))
+    if canonical in speakers:
+        emo_map = speakers[canonical]
+    elif canonical == "announcer":
+        emo_map = next(iter(speakers.values()))
+    else:
+        emo_map = speakers.get("zundamon") or next(iter(speakers.values()))
     return emo_map.get(emotion, emo_map.get("normal", next(iter(emo_map.values()))))
 
 
@@ -265,6 +287,23 @@ def _extract_mora_phrase_timings(
             if it["max_pitch"] >= pitch_thresh and pitch_thresh > 0.0:
                 it["highlight"] = True
 
+    # AivisSpeech / zero-mora-length fallback: distribute actual_dur proportionally by character length
+    if raw_items and (cursor - pre) <= 0.01:
+        total_chars = max(1, sum(len(it["text"]) for it in raw_items))
+        t = 0.0
+        fallback_words: list[dict[str, Any]] = []
+        for idx_it, item in enumerate(raw_items):
+            seg = actual_dur * (len(item["text"]) / total_chars)
+            end_t = actual_dur if idx_it == len(raw_items) - 1 else min(actual_dur, t + seg)
+            fallback_words.append({
+                "text": item["text"],
+                "startSec": round(t, 4),
+                "endSec": round(max(t, end_t), 4),
+                "highlight": bool(item["highlight"]),
+            })
+            t = end_t
+        return fallback_words
+
     est_total = max(cursor + post, 0.05)
     # Calibrate linearly to actual WAV duration so Remotion frames never drift
     scale = actual_dur / est_total if est_total > 0 else 1.0
@@ -290,6 +329,7 @@ def synth_voicevox_with_timings(
     pitch_scale: float | None = None,
     pre_phoneme: float | None = None,
     post_phoneme: float | None = None,
+    tempo_dynamics_scale: float | None = None,
     headline: str = "",
     apply_voice_eq: bool = True,
     base_url: str = VOICEVOX_URL,
@@ -315,6 +355,8 @@ def synth_voicevox_with_timings(
     query["volumeScale"] = 1.22
     query["prePhonemeLength"] = use_pre
     query["postPhonemeLength"] = use_post
+    if tempo_dynamics_scale is not None:
+        query["tempoDynamicsScale"] = float(tempo_dynamics_scale)
     query["outputSamplingRate"] = SAMPLE_RATE
     query["outputStereo"] = True
 

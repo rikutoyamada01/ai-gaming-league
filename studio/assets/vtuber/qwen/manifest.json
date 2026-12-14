@@ -1,0 +1,34 @@
+{
+  "schema_version": "2.0",
+  "id": "qwen",
+  "width": 768,
+  "height": 1024,
+  "aspect": 0.75,
+  "pivot": {
+    "x": 0.5003,
+    "y": 0.3679
+  },
+  "hair_pivot": {
+    "x": 0.5003,
+    "y": 0.1312
+  },
+  "eye_bounds": {
+    "max_offset_x": 0.0115,
+    "max_offset_y": 0.0049
+  },
+  "full": "full_neutral.png",
+  "body": "body.png",
+  "layers": {
+    "back_hair": "back_hair.png",
+    "body": "body.png",
+    "front_hair": "front_hair.png",
+    "eyes_sclera": "eyes_sclera.png",
+    "eyes_pupil": "eyes_pupil.png"
+  },
+  "faces": {
+    "neutral": "face_base.png",
+    "blink": "face_blink.png",
+    "confident": "face_confident.png",
+    "sweat": "face_sweat.png"
+  }
+}

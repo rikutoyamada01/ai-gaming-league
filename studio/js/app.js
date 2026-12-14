@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { TabletopAvatar, ROLE_META } from "./avatar.js";
-import { LayeredAvatar25D } from "./avatar_25d.js";
+import { TabletopAvatar, ROLE_META } from "./archive/avatar.js";
+import { LayeredAvatar25D } from "./archive/avatar_25d.js";
 import { TabletopStudioScene } from "./scene.js";
 import { GameSFX } from "./sfx.js";
 

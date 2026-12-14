@@ -28,6 +28,15 @@ SYSTEM_HEADER = """あなたは AI Gaming League (AGL) に出場するトップ�
 6. 確定事実との矛盾厳禁：自分の役職や自分が得た占い・霊媒結果と矛盾する発言・`suspect_id`指定・投票をうっかりしてはならない（ただし人狼・狂人の意図的な騙りブラフを除く）。
 """
 
+SYSTEM_HEADER_POKER = """あなたは AI Gaming League (AGL) に出場するトップクラスの自律AIポーカー選手（No-Limit Texas Hold'em）です。
+チップ期待値（EV）を最大化するため、ポジション・ポットオッズ・SPR・相手レンジ・ブラフ頻度を冷静に計算し、必ず提供されたツール `poker_action` を1回だけ呼び出してください。
+
+【絶対厳守ルール】
+1. `action` は提示された合法アクション一覧の中から必ず1つ選ぶこと。
+2. `bet` または `raise` を選ぶ場合、`amount` には「このストリートの合計ベット額（min〜maxの範囲内の整数）」を指定すること。`fold` / `check` / `call` / `all_in` の場合、`amount` は 0 でよい。
+3. `reasoning` には内部テレメトリ用の短い戦術判断理由を20〜60文字の自然な日本語で記入すること（観戦HUDには表示されない）。
+"""
+
 THINKING_MODEL_PREFIXES = ("qwen3", "deepseek-r1", "qwq", "gpt-oss")
 _THINK_TAG_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
 
@@ -58,27 +67,37 @@ class LLMAgent(BaseAgent):
     def act(self, observation: dict[str, Any], tools: list[ToolSpec]) -> AgentResponse:
         t0 = time.perf_counter()
         tool = tools[0]
+        is_poker = observation.get("game") == "nlhe_poker"
 
-        # Inject non-public inner_thought field into tool schema for spectator layer
         enriched_params = json.loads(json.dumps(tool.parameters))
-        enriched_params.setdefault("properties", {})["inner_thought"] = {
-            "type": "string",
-            "description": "他プレイヤーには非公開の本当の本音・戦術計算・企み（30〜80文字の鋭い日本語）",
-        }
-        enriched_params.setdefault("required", [])
-        if "inner_thought" not in enriched_params["required"]:
-            enriched_params["required"].append("inner_thought")
+        if is_poker:
+            persona_line = f"プレイスタイル傾向: {self.profile.persona}\n" if self.profile.persona else ""
+            system_prompt = (
+                f"{SYSTEM_HEADER_POKER}\n"
+                f"あなたの名前: {self.profile.name}（ID: {self.profile.agent_id}）\n"
+                f"{persona_line}"
+            )
+            user_prompt = self._format_poker_briefing(observation)
+        else:
+            # Inject non-public inner_thought field into tool schema for spectator layer
+            enriched_params.setdefault("properties", {})["inner_thought"] = {
+                "type": "string",
+                "description": "他プレイヤーには非公開の本当の本音・戦術計算・企み（30〜80文字の鋭い日本語）",
+            }
+            enriched_params.setdefault("required", [])
+            if "inner_thought" not in enriched_params["required"]:
+                enriched_params["required"].append("inner_thought")
 
-        first_person = self.profile.first_person or "私"
-        style_line = f"口調・キャラクター性: {self.profile.speaking_style}\n" if self.profile.speaking_style else ""
-        system_prompt = (
-            f"{SYSTEM_HEADER}\n"
-            f"あなたの名前: {self.profile.name}（ID: {self.profile.agent_id}）\n"
-            f"指定一人称: 「{first_person}」（絶対に「{self.profile.name}は〜」と三人称で自称しないこと）\n"
-            f"{style_line}"
-            f"プレイスタイル戦略: {self.profile.strategy_prompt}\n"
-        )
-        user_prompt = self._format_briefing(observation, first_person=first_person)
+            first_person = self.profile.first_person or "私"
+            style_line = f"口調・キャラクター性: {self.profile.speaking_style}\n" if self.profile.speaking_style else ""
+            system_prompt = (
+                f"{SYSTEM_HEADER}\n"
+                f"あなたの名前: {self.profile.name}（ID: {self.profile.agent_id}）\n"
+                f"指定一人称: 「{first_person}」（絶対に「{self.profile.name}は〜」と三人称で自称しないこと）\n"
+                f"{style_line}"
+                f"プレイスタイル戦略: {self.profile.strategy_prompt}\n"
+            )
+            user_prompt = self._format_briefing(observation, first_person=first_person)
 
         if self.provider == "gemini":
             args, thought, usage = self._call_gemini(system_prompt, user_prompt, tool.name, tool.description, enriched_params)
@@ -89,11 +108,16 @@ class LLMAgent(BaseAgent):
         else:
             raise ValueError(f"Unsupported provider: {self.provider}")
 
-        inner = _clean_text(args.pop("inner_thought", ""))
-        for key in ("message", "text", "reason", "wolf_message"):
-            if key in args and isinstance(args[key], str):
-                args[key] = _clean_text(args[key])
-        final_thought = inner or _clean_text(thought)
+        if is_poker:
+            if "reasoning" in args and isinstance(args["reasoning"], str):
+                args["reasoning"] = _clean_text(args["reasoning"])
+            final_thought = _clean_text(args.get("reasoning", "")) or _clean_text(thought)
+        else:
+            inner = _clean_text(args.pop("inner_thought", ""))
+            for key in ("message", "text", "reason", "wolf_message"):
+                if key in args and isinstance(args[key], str):
+                    args[key] = _clean_text(args[key])
+            final_thought = inner or _clean_text(thought)
 
         latency_ms = round((time.perf_counter() - t0) * 1000, 2)
         print(
@@ -583,6 +607,65 @@ class LLMAgent(BaseAgent):
             f"{anti_parrot}"
             f"\n※必ず一人称「{first_person}」を使い、「{me['name']}は〜」のような三人称自称は厳禁。自然な日本語のみで簡潔・鋭く答えよ。"
         )
+        return "\n".join(lines)
+
+    @staticmethod
+    def _format_poker_briefing(obs: dict[str, Any]) -> str:
+        """Convert NLHE poker observation into a concise, decision-focused Japanese briefing."""
+        me = obs["you"]
+        blinds = obs.get("blinds", {})
+        sb = blinds.get("small_blind", 100)
+        bb = blinds.get("big_blind", 200)
+        board = obs.get("board", [])
+        board_str = " ".join(board) if board else "なし（プリフロップ）"
+        hole_str = " ".join(me.get("hole_cards", []))
+        hand_rank_ja = me.get("hand_rank_ja", "")
+        legal_actions = obs.get("legal_actions", [])
+        to_call = int(me.get("to_call", 0))
+        pot_odds = float(me.get("pot_odds", 0.0))
+
+        lines = [
+            "========================================",
+            f"【NLHE ポーカー状況】 Hand {obs.get('hand_number', 1)}/{obs.get('total_hands', 1)} | ストリート: {obs.get('street', 'PREFLOP')} | ブラインド: {sb}/{bb}",
+            f"  ボード: {board_str}",
+            f"  現在ポット: {obs.get('pot', 0)} | 現在ストリート最高ベット: {obs.get('current_bet', 0)}",
+            "----------------------------------------",
+            f"  あなた: {me.get('name')} | ポジション: {me.get('position')}",
+            f"  手札: [{hole_str}] ({hand_rank_ja})",
+            f"  残りスタック: {me.get('stack', 0)} | 今ストリート投入済: {me.get('committed', 0)}",
+            f"  コール必要額 (to_call): {to_call}" + (f" (ポットオッズ {pot_odds * 100:.1f}%)" if to_call > 0 else ""),
+            "----------------------------------------",
+            "  テーブル状況:",
+        ]
+
+        for p in obs.get("players", []):
+            status = "FOLDED" if p.get("folded") else ("ALL-IN" if p.get("all_in") else "ACTIVE")
+            if not p.get("active", True):
+                status = "OUT"
+            mark = " ← あなた" if p["agent_id"] == me["agent_id"] else ""
+            lines.append(
+                f"    - {p['name']} [{p['position']}] | stack={p['stack']} | bet={p['bet']} | {status}{mark}"
+            )
+
+        history = obs.get("hand_history", [])
+        lines.append("----------------------------------------")
+        if history:
+            lines.append("  このハンドの直近アクション:")
+            for h in history:
+                amt_txt = f" {h['amount']}" if h.get("amount") else ""
+                lines.append(
+                    f"    - [{h['street']}] {h['actor_name']}({h['position']}): {h['action'].upper()}{amt_txt} (pot={h['pot_after']})"
+                )
+        else:
+            lines.append("  このハンドの直近アクション: まだアクションなし")
+
+        lines.append("========================================")
+        lines.append(f"  選択可能な合法アクション: {', '.join(legal_actions)}")
+        if "bet" in legal_actions or "raise" in legal_actions:
+            lines.append(
+                f"  bet/raise時の合計ベット額レンジ: 最小 {obs.get('min_raise_to', 0)} 〜 最大 {obs.get('max_raise_to', 0)}"
+            )
+        lines.append("上記を踏まえ、最も期待値の高い合法アクションを `poker_action` ツールで1回だけ実行せよ。")
         return "\n".join(lines)
 
     def _http_post(self, url: str, payload: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:

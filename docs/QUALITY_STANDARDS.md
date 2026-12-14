@@ -32,7 +32,7 @@
 1. **デザイントークンの単一化**
    - HTML / CSS / Remotion / Three.js で使うカラーコード・角丸・フォントは [DESIGN.md](../DESIGN.md) のトークンと1対1対応させ、ファイルごとに独自の青や紫をアドホックに定義しない。
 2. **演出・カメラ・音響パラメーターの外出し**
-   - カメラ位置・注視点（`camPos`, `camTarget`, `fov`）、カット尺・無音間（`post_silence`, `pre_silence`, `bgm_break_frames`）、VOICEVOX感情パラメーター（`speedScale`, `pitchScale`, `intonationScale`）、音量バランスは定数テーブルまたはJSON設定へ外出しし、ロジック変更なしで微調整・即時確認できるようにする。
+   - カメラ位置・注視点（`camPos`, `camTarget`, `fov`）、カット尺・無音間（`post_silence`, `pre_silence`, `bgm_break_frames`）、TTS感情パラメーター（VOICEVOX / AivisSpeech：`speedScale`, `pitchScale`, `intonationScale`, `tempoDynamicsScale`）、音量バランスは定数テーブルまたはJSON設定へ外出しし、ロジック変更なしで微調整・即時確認できるようにする。
 3. **仕様書における【パラメーター名】記法**
    - 新規の演出・ゲームルール・UI仕様を書く際は、後から調整すべき数値を `【パラメーター名】` と仮値（例: `【決定打前の無音時間】= 0.15s`）で明示し、ロジックと調整値を分離する。
 
@@ -114,8 +114,9 @@ AGLは **Event Sourcing（不変イベントログ）＋ 0クリック自動レ�
 
 | タスク領域 | 必読ドキュメント / スキル |
 |---|---|
-| UI・HTML・3Dスタジオ・カラー・ロゴ・コピー全般 | [DESIGN.md](../DESIGN.md) |
+| 事業方針・ポーカー第1弾戦略・P0〜P2全改修仕様・TTS導入仕様 | [docs/MASTER_PLAN_AND_REFACTOR_SPEC.md](MASTER_PLAN_AND_REFACTOR_SPEC.md) |
+| UI・HTML・3Dスタジオ・カラー・ロゴ・コピー・音声規定全般 | [DESIGN.md](../DESIGN.md) |
 | 品質基準・QAゲート・パラメーター設計・レビュー手順 | [docs/QUALITY_STANDARDS.md](QUALITY_STANDARDS.md)（本書） |
 | 全体アーキテクチャ・競技仕様・権限境界・Phase 0 目標 | [docs/ARCHITECTURE.md](ARCHITECTURE.md) |
-| YouTube Shorts 制作・Remotion・VOICEVOX・音響マスタリング | [.agents/skills/agl-shorts-director/SKILL.md](../.agents/skills/agl-shorts-director/SKILL.md) / [docs/SHORTS_PRODUCTION_MANUAL.md](SHORTS_PRODUCTION_MANUAL.md) |
+| YouTube Shorts 制作・Remotion・AivisSpeech / VOICEVOX・音響マスタリング | [.agents/skills/agl-shorts-director/SKILL.md](../.agents/skills/agl-shorts-director/SKILL.md) / [docs/SHORTS_PRODUCTION_MANUAL.md](SHORTS_PRODUCTION_MANUAL.md) |
 | 2D VTuber パーツ生成（Nano Banana 3）＆多層リグ素材 | [docs/VTUBER_PARTS_PROMPTS.md](VTUBER_PARTS_PROMPTS.md) |
